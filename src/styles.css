@@ -1500,6 +1500,7 @@ html[data-theme='light'] .spinner {
 .history-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .history-table { width: 100%; }
 .history-table th, .history-table td { border-color: var(--line); }
+.history-table tbody th, .history-table tbody td { text-align: left; }
 .history-table thead th { color: var(--muted); font-size: 12px; }
 .history-table tbody th { color: var(--text); font-size: 13px; text-transform: none; letter-spacing: normal; }
 .history-row { cursor: pointer; }
@@ -1507,7 +1508,7 @@ html[data-theme='light'] .spinner {
 .history-record-button { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
 .history-record-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
 .history-table .history-current { display: block; margin-top: 4px; }
-.history-score-cell { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.history-score-cell { font-variant-numeric: tabular-nums; font-weight: 700; }
 
 .history-card { min-width: 0; padding: 18px 20px; }
 .history-empty { margin-top: 24px; }
