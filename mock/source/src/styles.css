@@ -2004,3 +2004,13 @@ html .login-page .login-panel {
 .division-settings-toolbar h3 { margin: 0; }
 .division-settings-item label.division-proof-toggle { display: flex; flex-direction: row; align-items: center; gap: 10px; }
 .division-proof-toggle input { width: auto; flex: 0 0 auto; }
+
+/* v14: character selection modes */
+.character-mode-controls { display:flex; gap:1.5rem; flex-wrap:wrap; margin-bottom:1rem; }
+.character-mode-controls label, .character-check-grid label { display:flex; flex-direction:row; align-items:center; gap:.6rem; }
+.character-mode-controls input, .character-check-grid input { width:auto; flex-shrink:0; }
+.character-check-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:.75rem; margin-top:1rem; }
+.character-check-grid label { padding:.75rem; border:1px solid var(--border); border-radius:10px; }
+.character-check-grid small { display:block; font-size:.75rem; }
+.character-mode-help { line-height:1.7; }
+.ranking-character { overflow-wrap:anywhere; }

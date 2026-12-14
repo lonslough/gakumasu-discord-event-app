@@ -9,6 +9,7 @@ interface EntryFormFieldsProps {
   errors: Record<string, string>
   existing: Submission | null
   divisionSettings?: DivisionSettings
+  hideCharacterSelection?: boolean
   characters: CharacterOption[]
   onChange: (patch: Partial<EntryValues>) => void
 }
@@ -121,12 +122,13 @@ function DivisionSection({
   existing,
   onChange,
   divisionSettings,
-}: Pick<EntryFormFieldsProps, 'values' | 'errors' | 'existing' | 'onChange' | 'divisionSettings'>) {
+  hideCharacterSelection,
+}: Pick<EntryFormFieldsProps, 'values' | 'errors' | 'existing' | 'onChange' | 'divisionSettings' | 'hideCharacterSelection'>) {
   const divisions = copyDivisions(divisionSettings)
 
   return (
     <section className="card form-section">
-      <div className="section-number">03</div>
+      <div className="section-number">{hideCharacterSelection ? '02' : '03'}</div>
       <div className="section-content">
         <h2>応募部門</h2>
         <fieldset>
@@ -220,13 +222,14 @@ function ImagesSection({
   existing,
   onChange,
   divisionSettings,
-}: Pick<EntryFormFieldsProps, 'values' | 'errors' | 'existing' | 'onChange' | 'divisionSettings'>) {
+  hideCharacterSelection,
+}: Pick<EntryFormFieldsProps, 'values' | 'errors' | 'existing' | 'onChange' | 'divisionSettings' | 'hideCharacterSelection'>) {
   const existingImage = (path: string | null | undefined) =>
     path ? { name: basename(path), path } : null
 
   return (
     <section className="card form-section">
-      <div className="section-number">04</div>
+      <div className="section-number">{hideCharacterSelection ? '03' : '04'}</div>
       <div className="section-content">
         <h2>画像アップロード</h2>
         <ImageUploadGroup
@@ -289,7 +292,7 @@ export function EntryFormFields(props: EntryFormFieldsProps) {
   return (
     <>
       <ParticipantSection {...props} />
-      <CharacterSection {...props} />
+      {!props.hideCharacterSelection && <CharacterSection {...props} />}
       <DivisionSection {...props} />
       <ImagesSection {...props} />
     </>

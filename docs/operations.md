@@ -142,3 +142,8 @@ Compose内のSupabase CLIからテスト用コンテナを起動すると、Dock
 20261124000000_add_configurable_divisions.sqlを追加。既存migrationは改変せず、ローカルにはmigration up --localで追加分のみ適用、db resetは実施していません。新しいフロントの保存機能にはこのmigrationが必要です。本番への適用/デプロイは未実施。
 
 Supabase Workflowに[部門DBテスト](../supabase/tests/divisions.sql)を追加。既存4本を合わせ155項目、Node22の全173テスト、lint/build、DB lintが成功。ローカルAPIと競合も別途確認。実ブラウザー操作は接続制限により保留。[検証記録](verification.md)。
+
+
+## キャラクターモードmigration（2026-12-14）
+本体v16には[20261214000000_add_character_selection_modes.sql](../supabase/migrations/20261214000000_add_character_selection_modes.sql)が必要です。ローカルでは既存データを保持して追加分だけ適用済み。本番への適用・push・デプロイは未実施。
+Supabase Workflowに[character_selection.sql](../supabase/tests/character_selection.sql)を追加。DB全187項目、UI188件、HTTP24項目、競合8項目、Node22 lint/buildとDB lint成功。ビルドには従来の大きなchunkの警告があります。全画面の実ブラウザー手動回帰とPC/スマホ描画はChrome操作不許可のため保留です。[検証記録](verification.md)。

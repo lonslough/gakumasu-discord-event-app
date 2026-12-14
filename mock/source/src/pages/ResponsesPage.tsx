@@ -22,7 +22,7 @@ import {
   type StatusFilter,
 } from '../lib/adminResponses'
 import { rankedByCategoryAndDivision } from '../lib/ranking'
-import { characterLabel, defaultCharacterOptions } from '../lib/characters'
+import { characterLabel, defaultCharacterOptions, isCharacterRankEligible, allCharactersIncluded } from '../lib/characters'
 import { supabase } from '../lib/supabase'
 import type {
   AdminSubmission,
@@ -48,6 +48,7 @@ function AdminResponsesView() {
   const [events, setEvents] = useState<EventEdition[]>([])
   const [selectedEventId, setSelectedEventId] = useState('')
   const divisionSettings = events.find(event => event.id === selectedEventId)?.division_settings
+  const combined = events.find(event => event.id === selectedEventId)?.character_selection_mode === 'free'
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -99,17 +100,17 @@ function AdminResponsesView() {
   const rankings = useMemo(
     () =>
       Object.fromEntries(
-        characters.map((character) => [
+        (combined ? [{id: '__combined__'}] : characters).map((character) => [
           character.id,
           Object.fromEntries(
             divisionIds(divisionSettings).map((division) => [
               division,
-              rankedByCategoryAndDivision(rows, character.id, division),
+              rankedByCategoryAndDivision(rows.filter(row => isCharacterRankEligible(combined ? 'free' : 'pair', characters, row.category)), combined ? null : character.id, division),
             ]),
           ) as Record<EntryDivision, AdminSubmission[]>,
         ]),
       ) as Record<Category, Record<EntryDivision, AdminSubmission[]>>,
-    [rows, characters, divisionSettings],
+    [rows, characters, divisionSettings, combined],
   )
   const stats = useMemo(
     () => getResponseStats(rows, registered, characters.map((character) => character.id)),
@@ -222,8 +223,8 @@ function AdminResponsesView() {
       </section>
 
       {error && <div className="notice error">{error}</div>}
-      <ResponseStats registered={registered} stats={stats} characters={characters} />
-      <ResponseRankings rankings={rankings} characters={characters} divisionSettings={divisionSettings} />
+      <ResponseStats hideCharacterCounts={allCharactersIncluded(events.find(event => event.id === selectedEventId)?.character_selection_mode, events.find(event => event.id === selectedEventId)?.character_options ?? [])} registered={registered} stats={stats} characters={characters} />
+      <ResponseRankings combined={combined} rankings={rankings} characters={characters} divisionSettings={divisionSettings} />
       <ResponsesTable
         divisionSettings={divisionSettings}
         rows={filtered}

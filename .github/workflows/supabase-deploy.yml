@@ -60,6 +60,9 @@ jobs:
       - name: Test configurable divisions and proof requirements
         run: supabase test db supabase/tests/divisions.sql
 
+      - name: Test character selection modes and combined rankings
+        run: supabase test db supabase/tests/character_selection.sql
+
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.4.5

@@ -1,9 +1,11 @@
+import { characterLabel } from '../../lib/characters'
 import { useEffect, useState } from 'react'
 import type { Category, CharacterOption, EntryDivision } from '../../types'
 import type { DivisionSettings } from '../../types'
 import { divisionLabel, divisionIds } from '../../lib/divisions'
 
 export interface RankingDisplayRow {
+  category?: string
   id: string
   discord_username: string
   producer_name: string
@@ -13,21 +15,23 @@ export interface RankingDisplayRow {
 interface ResponseRankingsProps {
   rankings: Record<Category, Record<EntryDivision, RankingDisplayRow[]>>
   divisionSettings?: DivisionSettings
+  combined?: boolean
   characters: CharacterOption[]
 }
 
 
-export function ResponseRankings({ rankings, characters, divisionSettings }: ResponseRankingsProps) {
+export function ResponseRankings({ rankings, characters, divisionSettings, combined = false }: ResponseRankingsProps) {
   const [selectedCategory, setSelectedCategory] = useState<Category>(characters[0]?.id ?? '')
   useEffect(() => {
     if (!characters.some((character) => character.id === selectedCategory))
       setSelectedCategory(characters[0]?.id ?? '')
   }, [characters, selectedCategory])
-  if (!selectedCategory || !rankings[selectedCategory]) return null
+  const rankingKey = combined ? '__combined__' : selectedCategory
+  if (!rankingKey || !rankings[rankingKey]) return null
   return (
     <section className="card ranking">
       <div className="ranking-heading">
-        <fieldset className="ranking-selector">
+        {!combined && <fieldset className="ranking-selector">
           <legend>ランキング部門</legend>
           {characters.map((character) => (
             <label key={character.id}>
@@ -41,15 +45,15 @@ export function ResponseRankings({ rankings, characters, divisionSettings }: Res
               {character.name}
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
         <span className="ranking-note">確認済みのみ</span>
       </div>
       <div className="ranking-title">
-        <h2>{characters.find((character) => character.id === selectedCategory)?.name}ランキング</h2>
+        <h2>{combined ? 'キャラクター合同' : characters.find((character) => character.id === selectedCategory)?.name}ランキング</h2>
       </div>
       <div className="ranking-divisions">
         {divisionIds(divisionSettings).map((division) => {
-          const rows = rankings[selectedCategory][division] ?? []
+          const rows = rankings[rankingKey][division] ?? []
           return (
             <section className="division-ranking" key={division}>
               <h3>{divisionLabel(divisionSettings, division)}</h3>
@@ -64,6 +68,7 @@ export function ResponseRankings({ rankings, characters, divisionSettings }: Res
                       <span>
                         <strong>{row.discord_username}</strong>
                         <small>{row.producer_name}</small>
+                        {combined && <small className="ranking-character">{characterLabel(characters, row.category ?? '')}</small>}
                       </span>
                       <b>{row.review?.confirmed_score?.toLocaleString()}</b>
                     </li>

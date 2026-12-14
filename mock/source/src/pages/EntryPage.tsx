@@ -1,3 +1,4 @@
+import { allCharactersIncluded, unspecifiedCharacterId } from '../lib/characters'
 import { PageImage } from '../components/PageImageState'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -148,10 +149,11 @@ export function EntryPage() {
       setFailure('現在は応募期間外のため、回答を送信できません。')
       return
     }
-    const nextErrors = validateEntry(values, {
+    const characterOptional = allCharactersIncluded(eventSettings.character_selection_mode, eventSettings.character_options)
+    const nextErrors = validateEntry({ ...values, category: values.category === unspecifiedCharacterId ? '' : values.category }, {
       beginnerProof: Boolean(existing?.beginner_proof_image_path),
       loginDaysProof: Boolean(existing?.login_days_proof_image_path),
-    }, eventSettings.division_settings)
+    }, eventSettings.division_settings, characterOptional)
     setErrors(nextErrors)
     if (!Object.keys(nextErrors).length) setConfirming(true)
   }
@@ -165,7 +167,10 @@ export function EntryPage() {
     try {
       const latestSettings = await loadEventSettings()
       if (!latestSettings?.accepting_submissions) throw new Error('period')
-      await saveEntry({ userId: session.user.id, eventId: latestSettings.event_id, values, existing, divisions: latestSettings.division_settings })
+      const characterOptional = allCharactersIncluded(latestSettings.character_selection_mode, latestSettings.character_options)
+      const category = characterOptional ? unspecifiedCharacterId : values.category
+      if (!characterOptional && !latestSettings.character_options.some(c => c.enabled && c.id === category)) throw new Error('database')
+      await saveEntry({ userId: session.user.id, eventId: latestSettings.event_id, values: {...values, category}, existing, divisions: latestSettings.division_settings })
       setMessage('回答を保存しました。')
       await load()
       setRankRevision((value) => value + 1)
@@ -257,6 +262,7 @@ export function EntryPage() {
           values={values}
           errors={errors}
           existing={existing}
+          hideCharacterSelection={allCharactersIncluded(eventSettings?.character_selection_mode, eventSettings?.character_options ?? [])}
           characters={eventSettings?.character_options ?? []}
           divisionSettings={eventSettings?.division_settings}
           onChange={(patch) =>
