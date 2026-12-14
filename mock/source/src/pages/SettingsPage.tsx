@@ -43,9 +43,12 @@ function SettingsView() {
   const [rankingPublished, setRankingPublished] = useState(false)
   const [submissionStart, setSubmissionStart] = useState('')
   const [submissionEnd, setSubmissionEnd] = useState('')
+  const [characterMode, setCharacterMode] = useState<'pair' | 'free'>('pair')
+  const [characterUsage, setCharacterUsage] = useState<{eventId: string; counts: Record<string, number> | null} | null>(null)
   const [characters, setCharacters] = useState<CharacterOption[]>([])
   const [events, setEvents] = useState<EventEdition[]>([])
   const [selectedEventId, setSelectedEventId] = useState('')
+  const usedCharacters = selectedEventId === newEventValue ? {} : characterUsage?.eventId === selectedEventId ? characterUsage.counts : null
   const usage = selectedEventId === newEventValue ? {} : usageResult?.eventId === selectedEventId && !usageResult.error ? usageResult.counts : null
   const [showRulesModal, setShowRulesModal] = useState(false)
   const [rulesDraft, setRulesDraft] = useState('')
@@ -84,6 +87,7 @@ function SettingsView() {
       setRankingPublished(false)
       setSubmissionStart('')
       setSubmissionEnd('')
+      setCharacterMode('pair')
       setCharacters(emptyCharacters())
       return
     }
@@ -95,7 +99,8 @@ function SettingsView() {
     setRankingPublished(Boolean(selected.ranking_published))
     setSubmissionStart(toLocalDateTime(selected.submission_start_at))
     setSubmissionEnd(toLocalDateTime(selected.submission_end_at))
-    setCharacters(selected.character_options.length === 2 ? selected.character_options : defaultCharacterOptions)
+    setCharacterMode(selected.character_selection_mode ?? 'pair')
+    setCharacters(selected.character_selection_mode === 'free' ? selected.character_options : selected.character_options.length === 2 ? selected.character_options : defaultCharacterOptions)
   }, [events, selectedEventId])
 
   useEffect(() => {
@@ -109,9 +114,18 @@ function SettingsView() {
     return () => { current = false }
   }, [selectedEventId, events])
 
+  useEffect(() => {
+    if (!selectedEventId || selectedEventId === newEventValue) return
+    let current = true
+    void supabase.rpc('get_event_character_usage', { p_event_id: selectedEventId }).then(({data, error}) => {
+      if (current) setCharacterUsage({eventId: selectedEventId, counts: error ? null : data})
+    }).catch(() => { if (current) setCharacterUsage({eventId: selectedEventId, counts: null}) })
+    return () => { current = false }
+  }, [selectedEventId, events])
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!session || rules.length > maxRulesLength) return
+    if (!session || submitting || rules.length > maxRulesLength) return
     const normalizedDivisions = normalizeDivisions(divisions)
     const invalidDivisions = divisionError(normalizedDivisions)
     if (invalidDivisions) { setError(invalidDivisions); return }
@@ -119,10 +133,13 @@ function SettingsView() {
       setError('開催回の名称を入力してください。')
       return
     }
-    if (characters.length !== 2 || characters.some((character) => !character.id) || characters[0].id === characters[1].id) {
+    if (characterMode === 'free' && !characters.length) { setError('対象キャラクターを1名以上選択してください。'); return }
+    if (characterMode === 'pair' && (characters.length !== 2 || characters.some((character) => !character.id) || characters[0].id === characters[1].id)) {
       setError('異なるキャラクターを2名選択してください。')
       return
     }
+    if (!usedCharacters) { setError('キャラクターの回答件数を取得できませんでした。画面を開き直して再試行してください。'); return }
+    if (Object.keys(usedCharacters).some(id => usedCharacters[id] > 0 && !characters.some(c => c.id === id))) { setError('回答済みのキャラクターは対象から外せません。'); return }
     if (
       submissionStart &&
       submissionEnd &&
@@ -146,6 +163,7 @@ function SettingsView() {
       rules_description: rules,
       submission_start_at: submissionStart ? new Date(submissionStart).toISOString() : null,
       submission_end_at: submissionEnd ? new Date(submissionEnd).toISOString() : null,
+      character_selection_mode: characterMode,
       character_options: characters,
       updated_by: session.user.id,
     }
@@ -309,7 +327,20 @@ function SettingsView() {
             />
             <fieldset className="settings-section">
               <legend>対象キャラクター</legend>
-              <div className="character-settings-list">
+              <div className="character-mode-controls">
+                <label><input type="radio" name="character-mode" checked={characterMode === 'pair'} onChange={() => { setCharacterMode('pair'); setCharacters(emptyCharacters()) }} />2名指定</label>
+                <label><input type="radio" name="character-mode" checked={characterMode === 'free'} onChange={() => { setCharacterMode('free'); setCharacters(characterRoster.map(c => ({...c}))) }} />自由選択</label>
+              </div>
+              <p className="character-mode-help">{characterMode === 'free' ? '参加者が選べるキャラクターを1名以上指定してください。ランキングはキャラクター合同で、応募部門ごとに集計します。全員を選択すると、回答画面でのキャラクター選択は不要になります。' : '異なるキャラクターを2名指定します。ランキングはキャラクター別に集計します。'}</p>
+              {usedCharacters === null && <p className="notice error">キャラクターの回答件数を確認できるまで保存できません。取得に失敗した場合は画面を開き直してください。</p>}
+              {usedCharacters && Object.values(usedCharacters).some(n => n > 0) && <small>回答済みのキャラクターは対象から外せません。</small>}
+              {characterMode === 'free' ? <div className="character-check-grid">{characterRoster.map(character => <label key={character.id}>
+                <input type="checkbox" checked={characters.some(c => c.id === character.id)} disabled={!usedCharacters || Boolean(usedCharacters[character.id])} onChange={event => {
+                  const ids = new Set(characters.map(c => c.id)); if (event.target.checked) ids.add(character.id); else ids.delete(character.id)
+                  setCharacters(characterRoster.filter(c => ids.has(c.id)).map(c => ({...c})))
+                }} />
+                <span>{character.name}{Boolean(usedCharacters?.[character.id]) && <small>回答済み・除外不可</small>}</span>
+              </label>)}</div> : <><div className="character-settings-list">
                 {characters.map((character, index) => (
                   <Fragment key={index}>
                     <div className="character-slot">
@@ -346,7 +377,7 @@ function SettingsView() {
               </div>
                 <label>
                 <small>強化月間の2枠に割り当てるキャラクターを選択します。同じキャラクターは重複して選択できません。</small>
-                </label>
+                </label></>}
             </fieldset>
             <DivisionSettingsEditor key={selectedEventId} value={divisions} onChange={setDivisions} usage={usage} usageError={usageResult?.eventId === selectedEventId ? usageResult.error : ''} />
             <div className="settings-section rules-setting-row">
@@ -359,7 +390,7 @@ function SettingsView() {
               </button>
             </div>
             <div className="rules-editor-footer">
-              <button className="button primary" disabled={submitting}>
+              <button className="button primary" disabled={submitting || !usedCharacters}>
                 {submitting ? '保存中…' : '設定を保存'}
               </button>
             </div>

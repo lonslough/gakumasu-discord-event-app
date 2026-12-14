@@ -31,7 +31,7 @@ flowchart LR
 | `supabase/migrations/` | 順番に適用するDBスキーマ・関数・権限 |
 | `supabase/functions/` | 管理操作とPages連携 |
 
-`Category` は固定2値のenumではなくstring。対象キャラクター2名は開催回に保持します。応募部門は開催回のdivision_settingsに保持する1〜10部門で、EntryDivisionはstringです。既存のopen / switch_off / beginnerは維持し、新規部門はUUIDを採番します。レビュー状態はpending / verified / invalidです。
+`Category` は固定2値のenumではなくstring。開催回のcharacter_selection_modeはpair（既定、2名指定）/free（1〜13名）で、対象配列をcharacter_optionsに保持します。全員対象のfree回答は__unspecified__専用IDで指定なしを保存します。応募部門は開催回のdivision_settingsに保持する1〜10部門で、EntryDivisionはstringです。既存のopen / switch_off / beginnerは維持し、新規部門はUUIDを採番します。レビュー状態はpending / verified / invalidです。
 
 ## 認証とルーティング
 
@@ -98,3 +98,8 @@ styles.cssに日本語フォント、ライト／ダーク配色、共通カー�
 
 
 2026-11-24 v13: 回答入力の設定/本人回答読込後、新規かつ部門1件なら唯一のIDを自動選択。既存回答と他入力は保持し、複数部門・保存API・DB制御は維持。[回答入力](screens/entry.md)。全6画面とモーダル・旧/admin/rules・未定義URLを再照合、ルート変更なし。全178テスト・lint/build成功。実ブラウザー手動回帰は保留。
+
+
+## キャラクターモードの共通境界（2026-12-14）
+設定・回答入力・ランキング・本人履歴で共通のキャラ定義とモードを使用。freeはキャラ合同/部門別、pairはキャラ別/部門別。指定なしはfree合同だけで順位に含め、履歴/管理表/CSVでは指定なし表示。設定変更だけでは既存回答を書き換えず、全員対象で本人再送信すると指定なしへ変わります。
+新migrationでevent_editionsにmode追加、管理者限定件数RPC/検証トリガー/既存の公開・本人RPCを更新。テーブルとStorageのRLSは維持。部門回答済み保護も維持します。全6画面と所属モーダル・旧URL転送を再照合し、ルート変更なし。[検証記録](verification.md)。

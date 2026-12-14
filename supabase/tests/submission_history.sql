@@ -86,8 +86,12 @@ values ('bf000000-0000-0000-0002-000000000020','bf000000-0000-0000-0001-00000000
  'bf000000-0000-0000-0000-000000000020','Old character','P','saki');
 insert into public.submission_reviews(submission_id,verification_status,confirmed_score)
 values ('bf000000-0000-0000-0002-000000000020','verified',999999);
+-- Build an explicitly legacy, already-obsolete category fixture. New application writes
+-- cannot create this state; the dedicated selection tests enforce removal protection.
+alter table public.event_editions disable trigger validate_event_edition_characters;
 update public.event_editions set character_options='[{"id":"sena","name":"Sena"},{"id":"tsubame","name":"Tsubame"}]'
 where id='bf000000-0000-0000-0001-000000000001';
+alter table public.event_editions enable trigger validate_event_edition_characters;
 insert into public.submissions(id,event_id,user_id,discord_username,producer_name,category,entry_division,
  beginner_proof_image_path,login_days_proof_image_path,updated_at)
 select ('bf000000-0000-0000-0002-'||lpad(i::text,12,'0'))::uuid,

@@ -173,3 +173,16 @@ Actionsのdb push --linkedがIPv6へ接続して失敗するため、Management 
 - DB/API・設定保存・順位計算に変更なし。v12のDB155/API21/競合6は過去の検証として参照し、今回再実行したとは扱わない。
 - 全6画面の呼出し/モーダルとHeader/Routes、旧/admin/rulesと未定義URLを再照合。回答入力以外の動作とルートは維持し、正本設計を更新。
 - 実ブラウザーPC/スマホ・両テーマの描画、全画面手動回帰・実クリック/入力/送信/再読込は引き続き未確認。モック時点の接続ホスト利用不能・Chrome利用拒否を迂回しない。自動検査は実手動確認の代用ではないため検証中（ブラウザー保留）。再開には許可されたブラウザー接続が必要。
+
+
+## 2026-12-14: 承認済みv16の本体実装
+モックv16への明示承認を受け、自由選択/全員対象の選択省略/指定なし/合同順位/全員対象のキャラ別参加数非表示を本体へ反映。[追加SQL](../supabase/migrations/20261214000000_add_character_selection_modes.sql)はローカルDBへ追加適用のみ実施、既存データをリセットしていません。本番適用・公開は未実施。
+
+今回実行した検査:
+- UI188件成功（新しい設定/回答/統計の検査を含む）。
+- DB187項目成功: [character_selection](../supabase/tests/character_selection.sql)32、divisions46、entry_rank_neighbor25、event_activation11、public_rankings38、submission_history35。
+- 実ローカルHTTP24項目: 管理/一般権限、設定保存、全員対象の指定なし正規化、公開順位/本人履歴、限定時の未指定再送信拒否、再ログイン後の保存値取得、公開解除、元受付対象の復元。
+- 独立DB接続による競合8項目: 回答先行/設定先行の除外保護、指定なし確定後の限定許可、限定先行時の古い全員対象送信拒否、元受付対象復元。
+- Node22のlint/build・DB lint成功。ビルドには大きなchunkの既存警告あり。dist/mock配布JS/CSSと承認済みモックのバイト一致、docs相互リンクと全6画面/所属モーダル/旧URL/未知URLの対応を再照合。
+
+Chromeの対象ウィンドウ選択は「Computer Use was not approved to use Google Chrome」で拒否。実ブラウザーでのPC/スマホ・両テーマ描画と全画面手動回帰は保留。上記自動/HTTP/SQL検査を手動受入完了とは扱いません。[設定](screens/admin-settings.md) / [回答入力](screens/entry.md) / [ランキング](screens/admin-responses.md) / [履歴](screens/history.md)。

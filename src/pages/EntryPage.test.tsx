@@ -1,3 +1,4 @@
+import { characterRoster, unspecifiedCharacterId } from '../lib/characters'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -211,4 +212,39 @@ describe('回答入力の1つ上の順位のポイント', () => {
     expect(screen.getByText('9,000')).toBeInTheDocument()
     expect(screen.queryByText('28,000')).not.toBeInTheDocument()
   })
+  it('全員対象の新規回答はキャラ欄なしで送信でき、番号も詰める', async () => {
+    newAnswer({ ...soleSettings(), character_selection_mode:'free',character_options:characterRoster });show()
+    fireEvent.click(await screen.findByRole('button',{name:'確認しました'}))
+    expect(screen.queryByRole('heading',{name:'育成キャラクター'})).not.toBeInTheDocument()
+    expect([...document.querySelectorAll('.section-number')].map(e=>e.textContent)).toEqual(['01','02','03'])
+    fireEvent.change(screen.getByRole('textbox',{name:/サーバー内ユーザーネーム/}),{target:{value:'全員対象'}})
+    fireEvent.change(screen.getByRole('textbox',{name:/ゲーム内プロデューサーネーム/}),{target:{value:'P'}})
+    fireEvent.click(screen.getByRole('button',{name:'回答を送信する'}))
+    fireEvent.click(await screen.findByRole('button',{name:'確認'}))
+    await waitFor(()=>expect(mocks.saveEntry).toHaveBeenCalledWith(expect.objectContaining({values:expect.objectContaining({category:unspecifiedCharacterId})})))
+  })
+  it('全員対象で既存キャラ回答を再送信すると指定なしで保存する', async () => {
+    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:characterRoster}:{status:'first',higher_score:null},error:null}))
+    show();fireEvent.click(await screen.findByRole('button',{name:'回答を上書きする'}))
+    fireEvent.click(await screen.findByRole('button',{name:'確認'}))
+    await waitFor(()=>expect(mocks.saveEntry).toHaveBeenCalledWith(expect.objectContaining({values:expect.objectContaining({category:unspecifiedCharacterId})})))
+  })
+  it('12名限定ではキャラ欄があり指定なしの既存回答は選択し直す必要がある', async () => {
+    mocks.maybeSingle.mockResolvedValue({data:{...submission,category:unspecifiedCharacterId},error:null})
+    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:characterRoster.slice(1)}:{status:'unranked',higher_score:null},error:null}))
+    show();await screen.findByRole('heading',{name:'育成キャラクター'})
+    fireEvent.click(screen.getByRole('button',{name:'回答を上書きする'}))
+    expect(await screen.findByText('育成キャラクターを選択してください。')).toBeInTheDocument()
+    expect(mocks.saveEntry).not.toHaveBeenCalled()
+  })
+  it('確認後に全員対象から限定へ変わった場合は未指定で保存しない', async () => {
+    let loads=0
+    mocks.maybeSingle.mockResolvedValue({data:{...submission,category:unspecifiedCharacterId},error:null})
+    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:++loads===1?characterRoster:characterRoster.slice(1)}:{status:'first',higher_score:null},error:null}))
+    show();fireEvent.click(await screen.findByRole('button',{name:'回答を上書きする'}))
+    fireEvent.click(await screen.findByRole('button',{name:'確認'}))
+    expect(await screen.findByText('回答の保存に失敗しました。入力内容は維持されています。')).toBeInTheDocument()
+    expect(mocks.saveEntry).not.toHaveBeenCalled()
+  })
+
 })

@@ -1,3 +1,4 @@
+import { characterRoster, unspecifiedCharacterId } from '../lib/characters'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResponsesPage } from './ResponsesPage'
@@ -172,4 +173,27 @@ describe('一般向けランキング', () => {
     expect(screen.queryByText('回答一覧')).not.toBeInTheDocument()
     expect(mocks.rpc.mock.calls.every(([name]) => ['list_public_ranking_events', 'get_public_rankings'].includes(name))).toBe(true)
   })
+  it('一般向けの自由選択は合同ランキングとキャラ名/指定なしを表示', async () => {
+    mocks.rpc.mockImplementation(async name=>({data:name==='list_public_ranking_events'?[{...events[1],character_selection_mode:'free',character_options:characterRoster}]:[{...row('未指定参加者'),category:unspecifiedCharacterId},{...row('手毬参加者',2),category:'temari'}],error:null}))
+    render(<ResponsesPage />)
+    await screen.findByText('未指定参加者')
+    expect(screen.getByRole('heading',{name:'キャラクター合同ランキング'})).toBeInTheDocument()
+    expect(screen.getByText('指定なし')).toBeInTheDocument()
+    expect(screen.getByText('月村 手毬')).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+  it('管理ランキングは全員対象だけキャラ別参加数を隠す', async () => {
+    mocks.auth.profile={role:'admin'}
+    const editions=[{...events[1],id:'full',character_selection_mode:'free',character_options:characterRoster},{...events[0],id:'partial',character_selection_mode:'free',character_options:characterRoster.slice(1)},{...events[0],id:'pair',character_selection_mode:'pair'}]
+    mocks.from.mockReturnValue({select:()=>({order:async()=>({data:editions,error:null})})})
+    mocks.rpc.mockImplementation(async name=>({data:name==='count_registered_users'?6:[],error:null}))
+    render(<ResponsesPage />)
+    await screen.findByText('登録ユーザー数')
+    await waitFor(()=>expect(document.querySelectorAll('.stats-grid .stat')).toHaveLength(3))
+    fireEvent.change(screen.getByLabelText('表示する開催回'),{target:{value:'partial'}})
+    await waitFor(()=>expect(document.querySelectorAll('.stats-grid .stat')).toHaveLength(15))
+    fireEvent.change(screen.getByLabelText('表示する開催回'),{target:{value:'pair'}})
+    await waitFor(()=>expect(document.querySelectorAll('.stats-grid .stat')).toHaveLength(5))
+  })
+
 })

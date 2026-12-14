@@ -9,4 +9,4 @@ seedMockBlob('page-images/current/page-images.zip',archive)
 seedMockBlob('page-images/past/page-images.zip',archive)
 
 // All editions share the mock page artwork; targets are defined per edition.
-for (const id of ['past-2', 'past-3', 'past-4', 'past-5']) seedMockBlob('page-images/' + id + '/page-images.zip', archive)
+for (const id of ['past-2', 'past-3', 'past-4', 'past-5', 'free-character-review']) seedMockBlob('page-images/' + id + '/page-images.zip', archive)
