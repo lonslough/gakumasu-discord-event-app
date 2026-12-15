@@ -3,10 +3,10 @@ import { copyDivisions, divisionError, normalizeDivisions, divisionIds, requires
 let settingsScenario = 'normal'
 export const getMockSettingsScenario = () => settingsScenario
 export const setMockSettingsScenario = (value: string) => { settingsScenario = value }
-import { characterRoster } from './characters'
+import { characterRoster, allCharactersIncluded, unspecifiedCharacterId, isCharacterRankEligible } from './characters'
 import { cacheLocalPageImagesFromStorage } from './localPageImages'
 import { rankedByCategoryAndDivision } from './ranking'
-export type MockEntryScenario = 'normal' | 'tie' | 'zero' | 'below-ten' | 'first' | 'pending' | 'invalid' | 'no-score' | 'error' | 'before' | 'after'
+export type MockEntryScenario = 'normal' | 'score' | 'zero' | 'hundred' | 'shortage' | 'pending' | 'invalid' | 'no-score' | 'loading' | 'error' | 'before' | 'after'
 let entryScenario: MockEntryScenario = 'normal'
 export const getMockEntryScenario = () => entryScenario
 export function setMockEntryScenario(value: MockEntryScenario) { entryScenario = value }
@@ -31,6 +31,7 @@ const events = editionSeeds.map((seed, i) => ({
  id: seed.id, name: '第' + seed.number + '回 強化月間',
  rules_description: '対象キャラクターを育成して結果を提出してください。\n一般・スイッチOFF・初心者のいずれかの部門に応募できます。',
  submission_start_at: null, submission_end_at: null,
+ award_rank_limit: 3,
  division_settings: copyDivisions(),
  character_options: seed.characters.map(id => structuredClone(characterRoster.find(character => character.id === id))),
  page_images_path: seed.id + '/page-images.zip', is_active: i === 0, ranking_published: false,
@@ -85,16 +86,40 @@ Object.assign(reviews.find(r => r.submission_id === 'submission-past-4-2'), {ver
 reviews.splice(reviews.findIndex(r => r.submission_id === 'submission-past-5-1'), 1)
 reviews.find(r => r.submission_id === 'submission-past-5-2').confirmed_score = null
 
+// v14: dormant fixture for joint character rankings and selection review.
+events.push({...structuredClone(events[0]), id:'free-character-review', name:'モック確認：自由選択・合同順位',
+ character_selection_mode:'free', character_options:structuredClone(characterRoster), is_active:false,
+ ranking_published:false, created_at:'2026-03-01T00:00:00+09:00', review_only:true})
+for(let i=0;i<11;i++) {
+ const id='free-review-'+i
+ submissions.push({...structuredClone(submissions[0]), id, event_id:'free-character-review', user_id:i===1?'user1':i===0?'user2':'mock-free-peer-'+i,
+  discord_username:i===1?'星南推し':'合同サンプル'+(i+1), producer_name:'合同プロデューサー'+(i+1),
+  category:i===0 || i===2 ? unspecifiedCharacterId : characterRoster[i].id, entry_division:'open'})
+ reviews.push({...structuredClone(reviews[0]), submission_id:id, confirmed_score:30000-i*1000, verification_status:'verified'})
+}
+
+// v17: inactive sample to verify that cutoff aggregation is not capped at ten.
+events.push({...structuredClone(events[0]), id:'award-rank-review', name:'モック確認：100位',
+ character_selection_mode:'free', character_options:structuredClone(characterRoster), award_rank_limit:100,
+ is_active:false, ranking_published:false, created_at:'2026-02-01T00:00:00+09:00', review_only:true})
+for(let i=0;i<100;i++) {
+ const id='award-review-'+i
+ submissions.push({...structuredClone(submissions[0]), id, event_id:'award-rank-review',
+  user_id:i===99?'user1':'mock-award-peer-'+i, discord_username:i===99?'星南推し':'入賞ラインサンプル'+(i+1),
+  producer_name:'サンプルP'+(i+1), category:unspecifiedCharacterId})
+ reviews.push({...structuredClone(reviews[0]), submission_id:id, confirmed_score:111000-i*1000})
+}
+
 function submissionHistory() {
  return submissions.filter(s => s.user_id === session.user.id).map(s => {
   const e = events.find(e => e.id === s.event_id)
   const r = reviews.find(r => r.submission_id === s.id)
   const rows = submissions.filter(row => row.event_id === e.id)
    .map(row => ({...row, review: reviews.find(review => review.submission_id === row.id) ?? null}))
-  const index = e.character_options.some(c => c.id === s.category)
-   ? rankedByCategoryAndDivision(rows, s.category, s.entry_division).findIndex(row => row.id === s.id) : -1
+  const index = isCharacterRankEligible(e.character_selection_mode, e.character_options, s.category)
+   ? rankedByCategoryAndDivision(rows.filter(row => isCharacterRankEligible(e.character_selection_mode, e.character_options, row.category)), e.character_selection_mode === 'free' ? null : s.category, s.entry_division).findIndex(row => row.id === s.id) : -1
   const {user_id, ...entry} = s
-  return {...entry, event_name: e.name, division_settings: e.division_settings, is_active: e.is_active, character_options: e.character_options,
+  return {...entry, award_rank_limit: e.award_rank_limit, character_selection_mode: e.character_selection_mode ?? 'pair', event_name: e.name, division_settings: e.division_settings, is_active: e.is_active, character_options: e.character_options,
    verification_status: r?.verification_status ?? 'pending',
    confirmed_score: r?.verification_status === 'verified' ? r.confirmed_score : null,
    rank: index < 0 ? null : index + 1}
@@ -118,23 +143,21 @@ function entryPeriod(event) {
  const end = entryScenario === 'after' ? new Date(time - 3_600_000).toISOString() : event.submission_end_at
  return { submission_start_at: start, submission_end_at: end, accepting_submissions: Boolean(event.is_active && (!start || time >= Date.parse(start)) && (!end || time <= Date.parse(end))) }
 }
-function myRankNeighbor(eventId) {
+function myAwardLine(eventId) {
  const event = events.find(event => event.id === eventId)
- if (!event || !entryPeriod(event).accepting_submissions) return ok({ status: 'closed', higher_score: null })
- if (entryScenario === 'error') return { data: null, error: new Error('mock_rank_failed') }
- if (['pending', 'invalid', 'no-score'].includes(entryScenario)) return ok({ status: 'unranked', higher_score: null })
- if (entryScenario === 'first') return ok({ status: 'first', higher_score: null })
- if (entryScenario === 'tie') return ok({ status: 'ranked', higher_score: 25300 })
- if (entryScenario === 'zero') return ok({ status: 'ranked', higher_score: 0 })
- if (entryScenario === 'below-ten') return ok({ status: 'ranked', higher_score: 26000 })
+ if (!event || !entryPeriod(event).accepting_submissions) return ok({ status: 'closed', score: null })
  const mine = submissions.find(row => row.event_id === eventId && row.user_id === session.user.id)
- if (!mine) return ok({ status: 'unranked', higher_score: null })
+ if (event.award_rank_limit === null || !mine || !isCharacterRankEligible(event.character_selection_mode, event.character_options, mine.category)) return ok({ status: 'hidden', score: null })
+ if (entryScenario === 'loading') return new Promise(() => {})
+ if (entryScenario === 'error') return { data: null, error: new Error('mock_award_line_failed') }
+ if (entryScenario === 'shortage') return ok({ status: 'guaranteed', score: null })
+ if (entryScenario === 'zero') return ok({ status: 'score', score: 0 })
+ if (entryScenario === 'hundred') return ok({ status: 'score', score: 12000 })
+ if (['score', 'pending', 'invalid', 'no-score'].includes(entryScenario)) return ok({ status: 'score', score: 25300 })
  const rows = submissions.filter(row => row.event_id === eventId).map(row => ({ ...row, review: reviews.find(review => review.submission_id === row.id) ?? null }))
- const ranking = rankedByCategoryAndDivision(rows, mine.category, mine.entry_division)
- const index = ranking.findIndex(row => row.id === mine.id)
- if (index < 0) return ok({ status: 'unranked', higher_score: null })
- if (index === 0) return ok({ status: 'first', higher_score: null })
- return ok({ status: 'ranked', higher_score: ranking[index - 1].review.confirmed_score })
+ const ranking = rankedByCategoryAndDivision(rows.filter(row => isCharacterRankEligible(event.character_selection_mode, event.character_options, row.category)), event.character_selection_mode === 'free' ? null : mine.category, mine.entry_division)
+ const line = ranking[event.award_rank_limit - 1]
+ return line ? ok({ status: 'score', score: line.review.confirmed_score }) : ok({ status: 'guaranteed', score: null })
 }
 function query(table) {
  const filters=[]; let operation='select', values, single=false, ordering
@@ -147,7 +170,13 @@ function query(table) {
  if(table==='event_editions'&&settingsScenario==='empty') matched=matched.filter(r=>!r.review_only&&!editionSeeds.some(seed=>seed.id===r.id))
  if(operation!=='select') {
  if(table==='event_editions') {
+  if(Object.hasOwn(values,'award_rank_limit') && values.award_rank_limit !== null && (!Number.isInteger(values.award_rank_limit) || values.award_rank_limit < 1 || values.award_rank_limit > 100)) return {data:null,error:new Error('invalid_award_rank_limit')}
   if(settingsScenario==='save-error') { await new Promise(resolve => setTimeout(resolve, 600)); return {data:null,error:new Error('mock_save_failed')} }
+  if(values.character_options) {
+   const ids=values.character_options.map(c=>c.id), mode=values.character_selection_mode ?? matched[0]?.character_selection_mode ?? 'pair'
+   if((mode==='pair' && ids.length!==2) || !ids.length || ids.length>13 || new Set(ids).size!==ids.length || ids.some(id=>!characterRoster.some(c=>c.id===id))) return {data:null,error:new Error('invalid_characters')}
+   if(operation === 'update' && matched.some(prior=>submissions.some(answer=>answer.event_id===prior.id && answer.category!==unspecifiedCharacterId && !ids.includes(answer.category)))) return {data:null,error:new Error('answered_character_locked')}
+  }
   if(values.division_settings) {
    if(divisionError(normalizeDivisions(values.division_settings))) return {data:null,error:new Error('invalid_divisions')}
    for(const prior of operation==='update'?matched:[]) {
@@ -169,12 +198,15 @@ function query(table) {
  let existing=operation==='update'?rows.find(r=>filters.every(([k,x])=>r[k]===x)):operation==='upsert'?rows.find(r=>table==='submissions'?r.event_id===v.event_id&&r.user_id===v.user_id:r.submission_id===v.submission_id):null
  if(table==='submissions') {
   const event=events.find(e=>e.id===v.event_id)
+  if(allCharactersIncluded(event.character_selection_mode,event.character_options)) v.category=unspecifiedCharacterId
+  else if(!event.character_options.some(c=>c.enabled && c.id===v.category)) return {data:null,error:new Error('unknown_character')}
   if(!Object.hasOwn(event.division_settings,v.entry_division)) return {data:null,error:new Error('unknown_division')}
   if(existing&&existing.entry_division!==v.entry_division) return {data:null,error:new Error('division_immutable')}
   if(requiresDivisionProof(event.division_settings,v.entry_division)&&(!v.beginner_proof_image_path||!v.login_days_proof_image_path)) return {data:null,error:new Error('proof_required')}
  }
- if(table==='submissions'&&existing) { const review=reviews.find(r=>r.submission_id===existing.id); const changed=['score_image_path','deck_image_path','beginner_proof_image_path','login_days_proof_image_path'].some(k=>existing[k]!==v[k]); if(review?.verification_status==='verified'&&changed) return {data:null,error:new Error('reviewed_image_locked')}; if(review&&['category','score_image_path','deck_image_path'].some(k=>existing[k]!==v[k])) Object.assign(review,{verification_status:'pending',confirmed_score:null,verified_at:null,verified_by:null}) }
- if(existing) Object.assign(existing,structuredClone(v),{updated_at:now()}); else { existing={id:crypto.randomUUID(),created_at:now(),updated_at:now(),is_active:false,ranking_published:false,page_images_path:null,...structuredClone(v)}; rows.push(existing) }; matched.push(existing)
+ // Image replacement is allowed regardless of review status. Result changes need a new review.
+ if(table==='submissions'&&existing) { const review=reviews.find(r=>r.submission_id===existing.id); if(review&&['category','score_image_path','deck_image_path'].some(k=>existing[k]!==v[k])) Object.assign(review,{verification_status:'pending',confirmed_score:null,verified_at:null,verified_by:null}) }
+ if(existing) Object.assign(existing,structuredClone(v),{updated_at:now()}); else { existing={id:crypto.randomUUID(),created_at:now(),updated_at:now(),is_active:false,ranking_published:false,award_rank_limit:3,page_images_path:null,...structuredClone(v)}; rows.push(existing) }; matched.push(existing)
  }
  }
  if(table==='submissions'&&!admin()) matched=matched.filter(r=>r.user_id===session.user.id)
@@ -193,19 +225,24 @@ export const supabase = {
  if(name==='list_public_ranking_events') {
   if(rankingScenario==='loading') return new Promise(() => {})
   if(rankingScenario==='events-error') return {data:null,error:new Error('mock_ranking_events_failed')}
-  return ok(events.filter(e=>e.ranking_published).sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(e=>({id:e.id,name:e.name,is_active:e.is_active,character_options:e.character_options,division_settings:e.division_settings,created_at:e.created_at})))
+  return ok(events.filter(e=>e.ranking_published).sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(e=>({id:e.id,name:e.name,is_active:e.is_active,award_rank_limit:e.award_rank_limit,character_options:e.character_options,character_selection_mode:e.character_selection_mode ?? 'pair',division_settings:e.division_settings,created_at:e.created_at})))
  }
  if(name==='get_public_rankings') {
   if(rankingScenario==='ranking-error') return {data:null,error:new Error('mock_ranking_failed')}
   const event=events.find(e=>e.id===args.p_event_id&&e.ranking_published)
   if(!event)return denied()
   const rows=submissions.filter(s=>s.event_id===event.id).map(s=>({...s,review:reviews.find(r=>r.submission_id===s.id)??null}))
-  return ok(event.character_options.flatMap(c=>divisionIds(event.division_settings).flatMap(division=>rankedByCategoryAndDivision(rows,c.id,division).slice(0,10).map((row,index)=>({category:c.id,entry_division:division,rank:index+1,discord_username:row.discord_username,producer_name:row.producer_name,confirmed_score:row.review.confirmed_score})))))
+  return ok((event.character_selection_mode === 'free' ? [{id:null}] : event.character_options).flatMap(c=>divisionIds(event.division_settings).flatMap(division=>rankedByCategoryAndDivision(rows.filter(row=>isCharacterRankEligible(event.character_selection_mode,event.character_options,row.category)),c.id,division).slice(0,10).map((row,index)=>({category:row.category,entry_division:division,rank:index+1,discord_username:row.discord_username,producer_name:row.producer_name,confirmed_score:row.review.confirmed_score})))))
  }
  if(name==='get_event_settings') return active ? ok({...active,...entryPeriod(active),event_id:active.id,event_name:active.name,server_now:now()}) : ok(null)
- if(name==='get_my_rank_neighbor') return myRankNeighbor(args.p_event_id)
+ if(name==='get_my_award_line') return myAwardLine(args.p_event_id)
  if(name==='list_my_submission_history') return ok(submissionHistory())
  if(!admin()) return denied()
+ if(name==='get_event_character_usage') {
+  if(settingsScenario==='usage-error') return {data:null,error:new Error('mock_usage_failed')}
+  if(!events.some(e=>e.id===args.p_event_id)) return denied()
+  return ok(Object.fromEntries(characterRoster.map(c=>[c.id,submissions.filter(s=>s.event_id===args.p_event_id&&s.category===c.id).length])))
+ }
  if(name==='get_event_division_usage') {
   if(settingsScenario==='usage-error') return {data:null,error:new Error('mock_usage_failed')}
   const event=events.find(e=>e.id===args.p_event_id)
@@ -213,7 +250,7 @@ export const supabase = {
   return ok(Object.fromEntries(divisionIds(event.division_settings).map(id=>[id,submissions.filter(s=>s.event_id===event.id&&s.entry_division===id).length])))
  }
  if(name==='count_registered_users') return ok(mockUsers.filter(u=>u.role==='user').length)
- if(name==='list_admin_submissions') return ok(submissions.filter(s=>s.event_id===args.p_event_id).map(s=>({...s,profile:{user_id:mockUsers.find(u=>u.id===s.user_id).user_id},review:reviews.find(r=>r.submission_id===s.id)??null})))
+ if(name==='list_admin_submissions') return ok(submissions.filter(s=>s.event_id===args.p_event_id).map(s=>({...s,profile:{user_id:mockUsers.find(u=>u.id===s.user_id)?.user_id ?? s.user_id},review:reviews.find(r=>r.submission_id===s.id)??null})))
  if(name==='list_user_summaries') return ok(mockUsers.map(u=>({...u,has_submission:submissions.some(s=>s.user_id===u.id),last_submitted_at:submissions.filter(s=>s.user_id===u.id).sort((a,b)=>b.updated_at.localeCompare(a.updated_at))[0]?.updated_at??null})))
  if(name==='set_active_event')return activate(args.p_event_id)
  return {data:null,error:new Error('unknown_rpc')}

@@ -60,6 +60,15 @@ jobs:
       - name: Test configurable divisions and proof requirements
         run: supabase test db supabase/tests/divisions.sql
 
+      - name: Test character selection modes and combined rankings
+        run: supabase test db supabase/tests/character_selection.sql
+
+      - name: Test award limits and own-class cutoff score
+        run: supabase test db supabase/tests/award_rank_limits.sql
+
+- name: Test image replacement regardless of review status
+        run: supabase test db supabase/tests/submission_image_changes.sql
+
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.4.5

@@ -2,13 +2,13 @@ import type { AdminSubmission, Category, EntryDivision } from '../types'
 
 export function rankedByCategoryAndDivision(
   rows: AdminSubmission[],
-  category: Category,
+  category: Category | null,
   entryDivision: EntryDivision,
 ): AdminSubmission[] {
   return rows
     .filter(
       (row) =>
-        row.category === category &&
+        (category === null || row.category === category) &&
         row.entry_division === entryDivision &&
         row.review?.verification_status === 'verified' &&
         row.review.confirmed_score !== null,

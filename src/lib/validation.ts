@@ -75,6 +75,7 @@ export function validateEntry(
     loginDaysProof: false,
   },
   divisions: DivisionSettings = defaultDivisionSettings,
+  characterOptional = false,
 ): Record<string, string> {
   const errors: Record<string, string> = {}
   const discordLength = values.discordUsername.trim().length
@@ -83,7 +84,7 @@ export function validateEntry(
     errors.discordUsername = '1文字以上100文字以下で入力してください。'
   if (producerLength < 1 || producerLength > 100)
     errors.producerName = '1文字以上100文字以下で入力してください。'
-  if (!values.category) errors.category = '育成キャラクターを選択してください。'
+  if (!characterOptional && !values.category) errors.category = '育成キャラクターを選択してください。'
   if (!values.entryDivision || !Object.prototype.hasOwnProperty.call(divisions, values.entryDivision))
     errors.entryDivision = '応募部門を選択してください。'
   if (

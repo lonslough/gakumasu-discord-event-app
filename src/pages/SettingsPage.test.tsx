@@ -114,7 +114,7 @@ describe('SettingsPage ページ画像', () => {
       set src(_value: string) { queueMicrotask(() => this.onload?.()) }
       decode() { return Promise.resolve() }
     })
-    mocks.rpc.mockReset().mockResolvedValue({ error: null })
+    mocks.rpc.mockReset().mockResolvedValue({ data: {}, error: null })
     mocks.cache.mockReset().mockResolvedValue(undefined)
     mocks.updateCounter = 0
     mocks.compress.mockReset()
@@ -329,7 +329,7 @@ describe('保存済みページ画像の片側更新', () => {
       set src(_value: string) { queueMicrotask(() => this.onload?.()) }
       decode() { return Promise.resolve() }
     })
-    mocks.rpc.mockReset().mockResolvedValue({ error: null })
+    mocks.rpc.mockReset().mockResolvedValue({ data: {}, error: null })
     mocks.cache.mockReset().mockResolvedValue(undefined)
     mocks.updateCounter = 0
     mocks.compress.mockReset()

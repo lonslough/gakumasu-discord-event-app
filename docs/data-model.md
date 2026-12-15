@@ -25,10 +25,12 @@
 | name | text、trim後1〜100文字 |
 | rules_description | text、既定空、最大10,000文字 |
 | submission_start_at / submission_end_at | nullable timestamptz、両方あるときstart < end |
-| character_options | 必須jsonb配列、異なる許可IDを2つ保持 |
+| character_selection_mode | 必須text、pair/free。既定pairで旧回の動作を維持 |
+| character_options | 必須jsonb配列、異なる名簿ID。pairは2名、freeは1〜13名 |
 | is_active | boolean、既定false、true行は部分一意indexで最大1行 |
 | division_settings | 必須jsonb。部門ID→name/description/eligibility/requiresProof/order。1〜10部門。詳細は後述 |
 | ranking_published | 必須boolean、既定false。一般向けランキング公開。既存回も追加migrationで非公開となり、管理者が明示保存した回だけ公開 |
+| award_rank_limit | nullable integer、既定3、nullまたは1〜100。開催回共通の表彰対象上位N位 |
 | page_images_path | nullable text、値があるなら `id/page-images.zip` に一致 |
 | created_at / updated_at | 必須timestamptz、既定now() |
 | updated_by | nullable UUID、profiles参照 |
@@ -45,7 +47,7 @@
 | event_id | 必須UUID、event_editions参照 |
 | user_id | 必須UUID、profiles参照、プロフィール削除時cascade |
 | discord_username / producer_name | 必須text、それぞれ1〜100文字。アプリ保存時trim |
-| category | 必須text、開催回キャラクターID |
+| category | 必須text、開催回キャラIDまたは全員対象時の__unspecified__（指定なし） |
 | entry_division | text、開催回のdivision_settingsに存在するID。既定openは旧互換用、登録後変更禁止 |
 | score_image_path | nullable text、本人UUIDの `/score/` 配下 |
 | deck_image_path | nullable text、本人UUIDの `/deck/` 配下、旧形式専用 |
@@ -79,11 +81,10 @@ booleanのid=trueを主キーとする単一行。rules_description、updated_at
 | a_validate_submission_division | INSERT/UPDATE前、開催回をロックし、部門の存在とrequiresProofに応じた証明2点を検証 |
 | prevent_entry_division_change | entry_division更新前、値が変われば例外 |
 | reject_submission_outside_period | INSERT/UPDATE前、対象event_idが非activeまたは期間外なら例外 |
-| validate_submission_character | INSERTまたはcategory/event_id更新前、開催回にIDが存在するか検査。UPDATEでcategoryが同じ場合は早期return |
-| reject_reviewed_submission_image_change | 4画像パス更新前、パス差分がありレビューがpending以外なら例外 |
+| validate_submission_character | 全INSERT/UPDATE前に開催回をロック。全員freeなら指定なしへ正規化、他は対象検証。指定なし以外の旧値を同じ回で維持する更新は互換保持 |
 | reset_submission_review_on_submission_change | category/score/deckに実差分のあるUPDATE後、score・確認日時・確認者をnull、状態をpending。メモは保持 |
 
-初心者証明だけの差分や名前だけの差分はレビューリセット対象外です。画像パスの保護はレビュー未作成の場合にも更新を許可します。categoryの検査は現在の開催回のID存在を確認し、enabledによる検査ではありません。
+初心者証明だけの差分や名前だけの差分はレビューリセット対象外です。提出画像はpending/verified/invalidおよびレビュー未作成のすべてで変更できます。確認済み・無効の回答でもcategory/score/deckに実差分があれば、上記トリガーが得点・確認日時・確認者を消去してpendingへ戻し、管理者メモを保持します。画像変更を拒否していたトリガーと専用関数は[画像差し替え許可SQL](../supabase/migrations/20261215020000_allow_reviewed_submission_image_changes.sql)で削除しました。本人制限・期間判定・応募部門固定・必須証明・画像パスの所有者制約は維持します。
 
 ## RLSとSQL権限
 
@@ -128,3 +129,13 @@ validate_event_divisionsは1〜10部門、ID長1〜64、名称必須50文字、�
 UPDATEは開催回の行ロックを保持した状態で、回答がある部門の削除・requiresProof変更を拒否。応募のa_validate_submission_divisionも同じ開催回行をFOR NO KEY UPDATEでロックするため、同時の最初の応募と設定変更を直列化します。回答が先なら削除/証明変更を拒否、削除が先なら応募を拒否。氏名や文言は編集可能です。
 
 内部検証関数・trim補助関数はauthenticated/anon/publicから実行権限を除外。管理者限定get_event_division_usageは部門ごとの件数だけを返します。既存RLSとStorageポリシーは維持。[DBテスト](../supabase/tests/divisions.sql)46項目と既存109項目、ローカル独立トランザクションによる競合6項目が成功。本番適用は未実施です。
+
+
+## キャラクターモードと回答保護（2026-12-14）
+[追加migration](../supabase/migrations/20261214000000_add_character_selection_modes.sql)でmodeを既定pairとして追加。既存回答/設定を書換えず、categoryのNOT NULLを維持し指定なしに専用IDを使用します。設定トリガーvalidate_edition_character_selectionは配列/ID型・許可ID・重複・人数を検査。旧event_settingsの2名制限はそのままです。
+回答がある実キャラの対象除外は拒否（レビュー状態によらず）。指定なしは実キャラを固定しないため対象限定への変更可。回答保存と設定変更は同じevent_editions行ロックを使用し、先に回答が確定すれば除外拒否、設定が先なら新対象を検証します。全員対象の再送信で旧キャラが指定なしになる場合も、AFTER UPDATEのレビューリセットで未確認へ戻します。
+get_event_character_usageはadminの認証を内部確認して名簿ID別件数だけを返す。内部ヘルパーcharacter_roster_ids/all_event_characters/character_rank_eligibleとトリガー関数の一般実行権限はありません。既存テーブル/Storage RLSを維持します。
+[DB検査](../supabase/tests/character_selection.sql)32項目、既存155項目、独立接続での競合8項目を確認。ローカルDBに追加分適用済み、本番適用は未実施。[検証記録](verification.md)。
+
+## 表彰対象順位（2026-12-15）
+[追加SQL](../supabase/migrations/20261215010000_add_award_rank_limits.sql)でaward_rank_limitを追加。既存回は3、nullは未設定。CHECKで1〜100に制限し、既存の管理者INSERT/UPDATE RLSを維持。submissionsやレビューを変更・再集計保存しません。Nは取得時の現在設定を使用し、参加履歴も更新後のNへ追従します。一般のUPDATEは0行、未認証のRPCは拒否をDB/実HTTPで確認。[API](api.md)。ローカル適用済み、本番未適用。

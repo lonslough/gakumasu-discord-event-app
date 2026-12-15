@@ -18,7 +18,9 @@ export interface EventSettings {
   submission_end_at: string | null
   server_now: string
   accepting_submissions: boolean
+  award_rank_limit: number | null
   division_settings: DivisionSettings
+  character_selection_mode?: 'pair' | 'free'
   character_options: CharacterOption[]
 }
 
@@ -28,7 +30,9 @@ export interface EventEdition {
   rules_description: string
   submission_start_at: string | null
   submission_end_at: string | null
+  award_rank_limit: number | null
   division_settings: DivisionSettings
+  character_selection_mode?: 'pair' | 'free'
   character_options: CharacterOption[]
   page_images_path: string | null
   is_active: boolean
@@ -38,7 +42,7 @@ export interface EventEdition {
 }
 export type EntryDivision = string
 
-export type PublicRankingEvent = Pick<EventEdition, 'id' | 'name' | 'is_active' | 'character_options' | 'division_settings' | 'created_at'>
+export type PublicRankingEvent = Pick<EventEdition, 'id' | 'name' | 'is_active' | 'character_selection_mode' | 'character_options' | 'division_settings' | 'award_rank_limit' | 'created_at'>
 
 export interface PublicRankingEntry {
   category: Category
@@ -88,7 +92,9 @@ export interface SubmissionHistory extends Omit<Submission, 'user_id'> {
   rank: number | null
   event_name: string
   is_active: boolean
+  award_rank_limit: number | null
   division_settings: DivisionSettings
+  character_selection_mode?: 'pair' | 'free'
   character_options: CharacterOption[]
   verification_status: VerificationStatus
   confirmed_score: number | null

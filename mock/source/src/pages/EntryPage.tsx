@@ -1,3 +1,4 @@
+import { allCharactersIncluded, unspecifiedCharacterId } from '../lib/characters'
 import { PageImage } from '../components/PageImageState'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -60,28 +61,28 @@ export function EntryPage() {
   const [eventSettings, setEventSettings] = useState<EventSettings | null>(null)
   const [showingRules, setShowingRules] = useState(false)
   const rulesAutoShown = useRef(false)
-  const [rankResult, setRankResult] = useState<EntryRankResult>({ status: 'loading', higher_score: null })
+  const [rankResult, setRankResult] = useState<EntryRankResult>({ status: 'loading', score: null })
   const [rankRevision, setRankRevision] = useState(0)
   const [previewScenario, setPreviewScenario] = useState(getMockEntryScenario)
 
   useEffect(() => {
-    if (!session || !eventSettings?.event_id || !eventSettings.accepting_submissions) {
-      setRankResult({ status: 'closed', higher_score: null })
+    if (!session || !eventSettings?.event_id || !eventSettings.accepting_submissions || eventSettings.award_rank_limit === null) {
+      setRankResult({ status: 'closed', score: null })
       return
     }
     let cancelled = false
-    setRankResult({ status: 'loading', higher_score: null })
+    setRankResult({ status: 'loading', score: null })
     const fetchRank = async () => {
       try {
-        const { data, error } = await supabase.rpc('get_my_rank_neighbor', { p_event_id: eventSettings.event_id })
-        if (!cancelled) setRankResult(error || !data ? { status: 'error', higher_score: null } : data as EntryRankResult)
+        const { data, error } = await supabase.rpc('get_my_award_line', { p_event_id: eventSettings.event_id })
+        if (!cancelled) setRankResult(error || !data ? { status: 'error', score: null } : data as EntryRankResult)
       } catch {
-        if (!cancelled) setRankResult({ status: 'error', higher_score: null })
+        if (!cancelled) setRankResult({ status: 'error', score: null })
       }
     }
     void fetchRank()
     return () => { cancelled = true }
-  }, [session?.user.id, eventSettings?.event_id, eventSettings?.accepting_submissions, rankRevision])
+  }, [session?.user.id, eventSettings?.event_id, eventSettings?.accepting_submissions, eventSettings?.award_rank_limit, rankRevision])
 
   const load = useCallback(async () => {
     if (!session || !eventSettings?.event_id) return
@@ -148,10 +149,11 @@ export function EntryPage() {
       setFailure('現在は応募期間外のため、回答を送信できません。')
       return
     }
-    const nextErrors = validateEntry(values, {
+    const characterOptional = allCharactersIncluded(eventSettings.character_selection_mode, eventSettings.character_options)
+    const nextErrors = validateEntry({ ...values, category: values.category === unspecifiedCharacterId ? '' : values.category }, {
       beginnerProof: Boolean(existing?.beginner_proof_image_path),
       loginDaysProof: Boolean(existing?.login_days_proof_image_path),
-    }, eventSettings.division_settings)
+    }, eventSettings.division_settings, characterOptional)
     setErrors(nextErrors)
     if (!Object.keys(nextErrors).length) setConfirming(true)
   }
@@ -165,7 +167,10 @@ export function EntryPage() {
     try {
       const latestSettings = await loadEventSettings()
       if (!latestSettings?.accepting_submissions) throw new Error('period')
-      await saveEntry({ userId: session.user.id, eventId: latestSettings.event_id, values, existing, divisions: latestSettings.division_settings })
+      const characterOptional = allCharactersIncluded(latestSettings.character_selection_mode, latestSettings.character_options)
+      const category = characterOptional ? unspecifiedCharacterId : values.category
+      if (!characterOptional && !latestSettings.character_options.some(c => c.enabled && c.id === category)) throw new Error('database')
+      await saveEntry({ userId: session.user.id, eventId: latestSettings.event_id, values: {...values, category}, existing, divisions: latestSettings.division_settings })
       setMessage('回答を保存しました。')
       await load()
       setRankRevision((value) => value + 1)
@@ -247,7 +252,7 @@ export function EntryPage() {
           {failure}
         </div>
       )}
-      {eventSettings?.accepting_submissions && <EntryRankPoints result={rankResult} />}
+      {eventSettings?.accepting_submissions && eventSettings.award_rank_limit !== null && existing && <EntryRankPoints result={rankResult} />}
       <form onSubmit={requestSubmit} noValidate>
         <fieldset
           className="entry-form-fields"
@@ -257,6 +262,7 @@ export function EntryPage() {
           values={values}
           errors={errors}
           existing={existing}
+          hideCharacterSelection={allCharactersIncluded(eventSettings?.character_selection_mode, eventSettings?.character_options ?? [])}
           characters={eventSettings?.character_options ?? []}
           divisionSettings={eventSettings?.division_settings}
           onChange={(patch) =>

@@ -24,6 +24,7 @@ export function characterLabel(
   characters: CharacterOption[],
   id: string,
 ): string {
+  if (id === unspecifiedCharacterId) return '指定なし'
   return characters.find((character) => character.id === id)?.name ?? id
 }
 
@@ -33,4 +34,15 @@ export function normalizeCharacterId(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
+
+export function allCharactersIncluded(mode: string | undefined, characters: CharacterOption[]): boolean {
+  return mode === 'free' && characterRoster.every(roster => characters.some(character => character.id === roster.id && character.enabled))
+}
+
+// A distinct value: never substitute a real character for an unanswered selection.
+export const unspecifiedCharacterId = '__unspecified__'
+
+export function isCharacterRankEligible(mode: string | undefined, characters: CharacterOption[], category: string): boolean {
+  return (mode === 'free' && category === unspecifiedCharacterId) || characters.some(character => character.id === category)
 }

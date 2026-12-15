@@ -71,3 +71,11 @@ main由来の独立した画面確認用mockは [mock/README.md](../mock/README.
 
 
 2026-11-24 v13承認後: [回答入力](screens/entry.md)で1部門のみなら自動チェックする処理を追加。全6画面・所属モーダル・旧URL・未定義URLを再照合しルート変更なし。全178テスト・lint/build成功。DB/API変更なし、前版のDB155/API21/競合6は前版の結果として参照。PC/スマホ・両テーマの実描画と全画面手動回帰は引き続き保留。[検証記録](verification.md)。
+
+
+2026-12-14: 承認済みモックv16を本体へ反映。自由選択（1〜13名）/全員対象の回答選択省略/指定なし/キャラ合同順位/全員対象時のキャラ別参加数非表示を実装。全6画面と所属モーダル、旧/admin/rules転送、未定義URLを再照合してルート変更なし。UI188件、DB187項目、HTTP24項目、競合8項目、lint/build/DB lint成功。実ブラウザー全画面手動回帰とPC/スマホ描画は保留。[設定](screens/admin-settings.md) / [回答入力](screens/entry.md) / [ランキング](screens/admin-responses.md) / [DB](data-model.md) / [検証記録](verification.md)。
+
+
+2026-12-15 v17承認後: 表彰対象順位と入賞ラインを実装。全6画面・モーダル・旧URL・未定義URLをソースで再照合しルート変更なし。UI205件・DB219項目・実HTTP28項目、lint/build/DB lint成功。PC/スマホ実描画・全画面手動回帰はChrome操作拒否のため保留。 [設定](screens/admin-settings.md) / [回答入力](screens/entry.md) / [履歴](screens/history.md) / [ランキング](screens/admin-responses.md) / [検証記録](verification.md)。
+
+2026-12-15 v18承認後: 確認状態によらない提出画像の差し替えを実装。全6画面と所属モーダル、旧/admin/rules転送・未定義URLを再照合し、ルート変更なし。回答入力・参加履歴・管理ランキングの画像/レビュー状態を更新。ログイン・ユーザー登録・設定の操作や認証境界は維持。UI188件・新規DB272項目・実HTTP61項目・lint/build/DB lint成功。実ブラウザーの手動操作・描画は保留。[画像](images.md) / [DB](data-model.md) / [検証記録](verification.md)。

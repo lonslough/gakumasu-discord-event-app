@@ -1500,6 +1500,7 @@ html[data-theme='light'] .spinner {
 .history-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .history-table { width: 100%; }
 .history-table th, .history-table td { border-color: var(--line); }
+.history-table tbody th, .history-table tbody td { text-align: left; }
 .history-table thead th { color: var(--muted); font-size: 12px; }
 .history-table tbody th { color: var(--text); font-size: 13px; text-transform: none; letter-spacing: normal; }
 .history-row { cursor: pointer; }
@@ -1507,7 +1508,7 @@ html[data-theme='light'] .spinner {
 .history-record-button { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
 .history-record-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
 .history-table .history-current { display: block; margin-top: 4px; }
-.history-score-cell { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.history-score-cell { font-variant-numeric: tabular-nums; font-weight: 700; }
 
 .history-card { min-width: 0; padding: 18px 20px; }
 .history-empty { margin-top: 24px; }
@@ -1993,3 +1994,25 @@ html .login-page .login-panel {
 .division-settings-toolbar h3 { margin: 0; }
 .division-settings-item label.division-proof-toggle { display: flex; flex-direction: row; align-items: center; gap: 10px; }
 .division-proof-toggle input { width: auto; flex: 0 0 auto; }
+
+/* v14: character selection modes */
+.character-mode-controls { display:flex; gap:1.5rem; flex-wrap:wrap; margin-bottom:1rem; }
+.character-mode-controls label, .character-check-grid label { display:flex; flex-direction:row; align-items:center; gap:.6rem; }
+.character-mode-controls input, .character-check-grid input { width:auto; flex-shrink:0; }
+.character-check-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:.75rem; margin-top:1rem; }
+.character-check-grid label { padding:.75rem; border:1px solid var(--border); border-radius:10px; }
+.character-check-grid small { display:block; font-size:.75rem; }
+.character-mode-help { line-height:1.7; }
+.ranking-character { overflow-wrap:anywhere; }
+
+/* v17: award cutoff stays inline on mobile too. */
+.entry-award-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.entry-award-line h2 { margin: 0; flex: 0 0 auto; }
+.entry-award-line > div { min-width: 0; text-align: right; }
+.award-rank-setting { display: grid; gap: 8px; margin-top: 24px; }
+.award-rank-input { display: flex; align-items: center; gap: 10px; }
+.award-rank-input input { width: 100px; }
+@media (max-width: 620px) {
+  .entry-award-line { padding: 16px; gap: 12px; }
+  .entry-award-line .field-error { font-size: 13px; }
+}

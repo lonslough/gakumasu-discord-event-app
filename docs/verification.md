@@ -173,3 +173,41 @@ Actionsのdb push --linkedがIPv6へ接続して失敗するため、Management 
 - DB/API・設定保存・順位計算に変更なし。v12のDB155/API21/競合6は過去の検証として参照し、今回再実行したとは扱わない。
 - 全6画面の呼出し/モーダルとHeader/Routes、旧/admin/rulesと未定義URLを再照合。回答入力以外の動作とルートは維持し、正本設計を更新。
 - 実ブラウザーPC/スマホ・両テーマの描画、全画面手動回帰・実クリック/入力/送信/再読込は引き続き未確認。モック時点の接続ホスト利用不能・Chrome利用拒否を迂回しない。自動検査は実手動確認の代用ではないため検証中（ブラウザー保留）。再開には許可されたブラウザー接続が必要。
+
+
+## 2026-12-14: 承認済みv16の本体実装
+モックv16への明示承認を受け、自由選択/全員対象の選択省略/指定なし/合同順位/全員対象のキャラ別参加数非表示を本体へ反映。[追加SQL](../supabase/migrations/20261214000000_add_character_selection_modes.sql)はローカルDBへ追加適用のみ実施、既存データをリセットしていません。本番適用・公開は未実施。
+
+今回実行した検査:
+- UI188件成功（新しい設定/回答/統計の検査を含む）。
+- DB187項目成功: [character_selection](../supabase/tests/character_selection.sql)32、divisions46、entry_rank_neighbor25、event_activation11、public_rankings38、submission_history35。
+- 実ローカルHTTP24項目: 管理/一般権限、設定保存、全員対象の指定なし正規化、公開順位/本人履歴、限定時の未指定再送信拒否、再ログイン後の保存値取得、公開解除、元受付対象の復元。
+- 独立DB接続による競合8項目: 回答先行/設定先行の除外保護、指定なし確定後の限定許可、限定先行時の古い全員対象送信拒否、元受付対象復元。
+- Node22のlint/build・DB lint成功。ビルドには大きなchunkの既存警告あり。dist/mock配布JS/CSSと承認済みモックのバイト一致、docs相互リンクと全6画面/所属モーダル/旧URL/未知URLの対応を再照合。
+
+Chromeの対象ウィンドウ選択は「Computer Use was not approved to use Google Chrome」で拒否。実ブラウザーでのPC/スマホ・両テーマ描画と全画面手動回帰は保留。上記自動/HTTP/SQL検査を手動受入完了とは扱いません。[設定](screens/admin-settings.md) / [回答入力](screens/entry.md) / [ランキング](screens/admin-responses.md) / [履歴](screens/history.md)。
+
+
+## 2026-12-15：表彰対象順位・入賞ライン（承認モックv17）
+開催回共通の任意N（1〜100、null許可、既定3）と本人向け限定get_my_award_lineを実装。旧直前ポイント表示を置換し、参加履歴と管理/一般ランキングも同じNへ連動。全6画面、各所属モーダル、旧/admin/rules転送と未定義URLをRoutes.tsx/実装から再照合。ルート追加なし。ログイン/ユーザー管理/画像処理の境界維持をソースで確認。
+
+- UI: 205件成功。設定入力/継承/null/保存/再訪、入賞ライン取得・非表示・保存後再取得・遅延応答、履歴判定、上位10名表示とN強調を確認。
+- DB: 219項目成功（新規[表彰順位テスト](../supabase/tests/award_rank_limits.sql)32＋既存187）。権限・本人分類・0点・100位・同点・人数不足・設定なし・指定なし・開始/終了ちょうど・期間外・返却情報を確認。
+- 実HTTP: ローカル127.0.0.1:54321で28項目成功。管理保存・一般変更拒否・匿名拒否・任意user_id拒否・非公開時取得・nullと再ログイン復元・公開候補Nを確認。テスト専用行は除去し元のactive回を復元。
+- npm run lint、npm run build成功（既存chunkサイズ警告あり）。Supabase db lint --local --level warning --fail-on warning成功、No schema errors found。Node v24.22.3、既存のNode>=22.12要件内。
+- [追加migration](../supabase/migrations/20261215010000_add_award_rank_limits.sql)はローカル適用済み。本番未適用・push/デプロイなし。ローカルの既存migration/データは保持しdb resetなし。
+- 実ブラウザーは保留。接続ホストなし。ユーザーの許可後もタスク用Chromeの操作がツール側で拒否。PC/スマホ/両テーマ実描画、クリック・再読込後保存・全画面手動回帰、スクリーンショットは未確認。自動テスト/HTTP/ソース照合を手動テスト済みとは扱わない。
+
+残件はブラウザー操作許可が利用できる環境での全ACと全画面手動回帰。実装済みの現状のみ設計へ反映し、検証完了とはしていません。
+
+## 2026-12-15 v18：確認状態によらない提出画像の差し替え
+
+ユーザーがモックv18を「承認」。origin/develop起点のfix/allow-reviewed-submission-imagesで、画像変更を拒否していたDBトリガー・関数を新規migrationで削除しました。既存migration・RLS・Storageポリシー・レビューリセット処理は改変していません。
+
+- 修正前: 同じ追加DBテストで確認済み・無効の差し替え失敗を再現（31の検証不一致）。修正後: [新規DBテスト](../supabase/tests/submission_image_changes.sql)85項目成功。3状態×4画像の本人upsert、パス保存、得点・確認メタデータのリセット/維持、メモ保持、同一画像・名前保存、旧deck解消、レビューなし、他人・他人の画像パス・証明不足・部門変更・開始前/終了後/inactive拒否を検証。
+- 新規DB: このブランチの全migrationを一時プロジェクトgakumasu-image-change-validationへ新規適用。全7SQL272項目成功、DB lint成功。既存ローカルDBには別ブランチのaward設定があり公開ランキングのキー数テストが1件不一致だったため、新規DBで全件成功を確認しました。既存の設定やデータをresetしていません。
+- 実HTTP61項目: ローカルAuth/PostgREST/Storageで、pending/verified/invalidそれぞれの結果・PID・総出席日数画像を実アップロードし、ブラウザーと同じon_conflict upsert→新規GET→レビュー確認→旧画像削除→新画像downloadを確認。別ユーザーのupsert・受付終了後の拒否も成功。専用fixtureと画像を除去し元のactive回を復元済み。認証情報はログや文書へ保存していません。
+- Node22で既存UI188件、lint、型検査/本番build成功。既存heic2anyの大きいchunk警告のみ。モックのメモリー検証10項目も成功。承認時のモック処理・JS/CSSは維持しました。
+- 全6画面・モーダル・ルートをソースで照合。回答入力の保存、参加履歴とランキングへの次回取得時の反映を設計書へ更新。ログイン・ユーザー登録・設定、旧/admin/rules転送と未定義URL、認証ガードの変更はありません。
+
+実ブラウザーのPC/スマホ・テーマ別描画、フォーム選択から再読込までの手動操作・全画面手動回帰は未確認です。IABはbrowser access host unavailable、Chrome操作は自動承認レビューがComputer Use was not approved to use Google Chromeとして拒否。前段で判明した同じ障害への反復・回避は行いません。実DB/API検証をブラウザー手動確認済みとは扱いません。本番migration適用・デプロイは未実施です。

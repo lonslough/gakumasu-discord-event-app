@@ -142,3 +142,14 @@ Compose内のSupabase CLIからテスト用コンテナを起動すると、Dock
 20261124000000_add_configurable_divisions.sqlを追加。既存migrationは改変せず、ローカルにはmigration up --localで追加分のみ適用、db resetは実施していません。新しいフロントの保存機能にはこのmigrationが必要です。本番への適用/デプロイは未実施。
 
 Supabase Workflowに[部門DBテスト](../supabase/tests/divisions.sql)を追加。既存4本を合わせ155項目、Node22の全173テスト、lint/build、DB lintが成功。ローカルAPIと競合も別途確認。実ブラウザー操作は接続制限により保留。[検証記録](verification.md)。
+
+
+## キャラクターモードmigration（2026-12-14）
+本体v16には[20261214000000_add_character_selection_modes.sql](../supabase/migrations/20261214000000_add_character_selection_modes.sql)が必要です。ローカルでは既存データを保持して追加分だけ適用済み。本番への適用・push・デプロイは未実施。
+Supabase Workflowに[character_selection.sql](../supabase/tests/character_selection.sql)を追加。DB全187項目、UI188件、HTTP24項目、競合8項目、Node22 lint/buildとDB lint成功。ビルドには従来の大きなchunkの警告があります。全画面の実ブラウザー手動回帰とPC/スマホ描画はChrome操作不許可のため保留です。[検証記録](verification.md)。
+
+
+## 表彰対象順位の検査（2026-12-15）
+Supabase Workflowへ[award_rank_limits.sql](../supabase/tests/award_rank_limits.sql)を追加。新規32＋既存187のDB219項目、UI205件、実HTTP28項目、lint/build/DB lint成功。既存ローカルデータをリセットせず20261215010000を適用。本番は未適用。ブラウザー操作は許可拒否で保留。[検証記録](verification.md)。
+
+2026-12-15: Supabase validateジョブへ[提出画像差し替えDBテスト](../supabase/tests/submission_image_changes.sql)を追加。全migrationを新規適用した専用ローカルDBでも実行し、確認状態ごとのupsertと既存制限の回帰を検証します。変更を本番へ反映するには新規migration `20261215020000_allow_reviewed_submission_image_changes.sql` の適用が必要です。fixブランチのpushでは本番DBへ適用しません。

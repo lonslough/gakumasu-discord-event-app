@@ -6,15 +6,17 @@
 
 Supabase JS SDKを使用し、DB操作は認証セッションとRLS、Storage操作はバケットポリシーで制御します。主要な直接操作はprofilesの本人取得、event_editionsの一覧・作成・更新、submissionsの本人/開催回取得とupsert、submission_reviewsのupsertです。HTTP層を包む独自のRESTサーバーはありません。
 
+submissionsの`(event_id,user_id)` upsertは、受付期間中の本人であれば確認状態によらず提出画像を更新できます。結果画像変更時はレビューがpendingとなり、得点・確認日時・確認者を消去します。証明画像のみの変更では確認状態を維持します。確認状態を理由にP0001を返す画像変更拒否は廃止しました。期間外のP0001や応募部門固定の検証は維持します。[DB](data-model.md)。
+
 ## RPC
 
 | RPC | 入力 | 戻り値・用途 |
 | --- | --- | --- |
-| get_event_settings | なし | active開催回のevent_id、event_name、rules_description、開始/終了、character_options、division_settings、server_now、accepting_submissions。該当行なしはnull |
-| list_my_submission_history | なし | 本人の参加済み全開催回の回答・開催回名/is_active/character_options/division_settings・確認状態・確認済み得点・本人順位rank（number/null）のJSON配列。開催回作成日時/ID降順。0件は空配列 |
+| get_event_settings | なし | active開催回のevent_id、event_name、rules_description、開始/終了、character_options、character_selection_mode、division_settings、award_rank_limit、server_now、accepting_submissions。該当行なしはnull |
+| list_my_submission_history | なし | 本人の参加済み全開催回の回答・開催回名/is_active/character_options/character_selection_mode/division_settings・award_rank_limit・確認状態・確認済み得点・本人順位rank（number/null）のJSON配列。開催回作成日時/ID降順。0件は空配列 |
 | get_event_division_usage | p_event_id UUID | 管理者限定。部門ID→回答件数のJSON。UIDなし/一般は42501、対象なしは22023 |
-| get_my_rank_neighbor | p_event_id UUID（必須） | `{status, higher_score}`。本人の保存済み回答の直前順位の確認済み得点だけを返す。statusはranked / first / unranked / closed |
-| list_public_ranking_events | なし | 公開回のid/name/is_active/character_options/division_settings/created_atだけを作成日時降順で返すJSON配列。0件は空配列。認証必須 |
+| get_my_rank_neighbor | p_event_id UUID（必須） | `{status, higher_score}`。互換用に維持する旧RPC。現在の回答入力はget_my_award_lineを使用。本人の保存済み回答の直前順位の確認済み得点だけを返す。statusはranked / first / unranked / closed |
+| list_public_ranking_events | なし | 公開回のid/name/is_active/character_options/character_selection_mode/division_settings/award_rank_limit/created_atだけを作成日時降順で返すJSON配列。0件は空配列。認証必須 |
 | get_public_rankings | p_event_id UUID（必須） | 公開回のcategory/entry_division/rank/discord_username/producer_name/confirmed_scoreだけを返すJSON配列。各キャラクター・部門の上位10名。認証必須 |
 | is_submission_period_open | なし / p_event_id UUID | activeかつ開始以上・終了以下。null日時は制限なし、対象なしはfalse。引数なしはactiveへ委譲 |
 | list_admin_submissions | p_event_id UUID（省略時active） | 回答・profile.user_id・reviewをJSON配列化、updated_at降順。非adminは空配列 |
@@ -29,7 +31,7 @@ list_my_submission_historyはauthenticatedのみ実行可能なsecurity definer�
 
 get_my_rank_neighborはauthenticatedのみ実行可能なsecurity definer関数（search_path空）。auth.uid()がnullなら42501で拒否します。p_event_idがnull・存在しない・非active・受付期間外ならclosedで得点はnull。期間判定は既存is_submission_period_openを使用し、開始・終了ちょうどを含みます。
 
-本人の保存済み回答と同じ開催回・キャラクター・応募部門のverifiedかつ得点非nullを、得点降順・submissions.updated_at昇順に全件順位付けし、本人の直前の得点を返します。1位はfirst、未回答・ランキング対象外はunranked。ranked以外のhigher_scoreはnullです。任意のuser_id・キャラクター・部門は指定できず、管理者も本人基準です。名前・画像・順位一覧・管理者メモを含めず、既存RLSを緩和しません。[追加SQL](../supabase/migrations/20261020000000_add_entry_rank_neighbor.sql) / [DB検証](../supabase/tests/entry_rank_neighbor.sql)
+本人の保存済み回答と同じ開催回・応募部門（pairでは同じキャラクター）のverifiedかつ得点非nullを、得点降順・submissions.updated_at昇順に全件順位付けし、本人の直前の得点を返します。1位はfirst、未回答・ランキング対象外はunranked。ranked以外のhigher_scoreはnullです。任意のuser_id・キャラクター・部門は指定できず、管理者も本人基準です。名前・画像・順位一覧・管理者メモを含めず、既存RLSを緩和しません。[追加SQL](../supabase/migrations/20261020000000_add_entry_rank_neighbor.sql) / [DB検証](../supabase/tests/entry_rank_neighbor.sql)
 
 ## 公開ランキングの取得境界
 
@@ -72,9 +74,9 @@ page-images-archiveだけはverify_jwt=falseで、PAGE_DEPLOY_SECRETとX-Deploy-
 
 ## 参加履歴の本人順位（2026-11-23）
 
-[list_my_submission_historyの更新](../supabase/migrations/20261123010000_add_submission_history_ranks.sql)はrankを追加します。同じ開催回・キャラクター・応募部門で、設定内キャラクターかつverified/得点非nullを得点降順・回答更新日時昇順のrow_numberで集計。順位は全件を対象とし、11位以下も返します。未確認・無効・得点なし・レビューなし・設定外キャラクターはnull。0点は対象です。
+[list_my_submission_historyの更新](../supabase/migrations/20261123010000_add_submission_history_ranks.sql)はrankを追加します。同じ開催回・応募部門（pairでは同じキャラクター）で、設定内キャラクターかつverified/得点非nullを得点降順・回答更新日時昇順のrow_numberで集計。順位は全件を対象とし、11位以下も返します。未確認・無効・得点なし・レビューなし・設定外キャラクターはnull。0点は対象です。
 
-ranking_published・active・受付期間に依存せず本人だけへ返します。本人が参加した分類に集計を限定し、集計後にauth.uid()で本人の回答だけへ結合。既存の取得項目と本人限定・authenticated限定・search_path空・SECURITY DEFINERを維持し、他人の情報・管理メモを追加しません。認証UIDなしは従来どおり空配列、anonは実行権限なし。呼び出しごとの最新データを返し、順位固定保存は行いません。画面は1〜3位/ランク外/—に変換します。
+ranking_published・active・受付期間に依存せず本人だけへ返します。本人が参加した分類に集計を限定し、集計後にauth.uid()で本人の回答だけへ結合。既存の取得項目と本人限定・authenticated限定・search_path空・SECURITY DEFINERを維持し、他人の情報・管理メモを追加しません。認証UIDなしは従来どおり空配列、anonは実行権限なし。呼び出しごとの最新データを返し、順位固定保存は行いません。画面は開催回のaward_rank_limit以内を順位、それ以下をランク外に変換します。未設定なら実順位、順位なしは—です。
 
 
 ## 可変部門の契約（2026-11-24）
@@ -82,3 +84,18 @@ ranking_published・active・受付期間に依存せず本人だけへ返しま
 get_event_settings・list_my_submission_history・list_public_ranking_eventsへdivision_settingsを追加。[追加SQL](../supabase/migrations/20261124000000_add_configurable_divisions.sql)。値は部門IDごとの{name,description,eligibility,requiresProof,order}で、orderに従い表示します。本人履歴は当該開催回の最新設定、一般公開候補は公開回の設定のみです。ランキングの6項目・本人限定・管理情報非公開の境界は維持。
 
 get_event_division_usage(p_event_id)は内部でauth.uidとis_adminを検証し、回答自体を返さず部門別件数だけを返します。フロントは読込中/失敗中に既存部門の削除と証明要件変更を許可しません。最終的な保護はDB側の保存時検査で行います。設定保存は既存のevent_editions INSERT/UPDATEとRLSを使用し、新たな公開更新APIは追加しません。
+
+
+## モードと指定なしの契約（2026-12-14）
+get_event_settings/list_public_ranking_events/list_my_submission_historyにcharacter_selection_modeを追加。公開候補は7フィールド、公開ランキングは既存の6フィールドを維持。categoryは実キャラIDまたは__unspecified__で、表示上は指定なし。freeは部門別合同（指定なし含む）、pairはキャラ/部門別で未指定を除外。公開ランキングは上位10、本人履歴順位は全件、直前得点は受付中のactive回だけです。得点降順/同点更新日時昇順と公開・本人限定条件は維持。
+get_event_character_usage(p_event_id uuid)はauthenticatedのみ実行可、内部でauth.uid/is_adminを検証。名簿13ID→件数のJSONだけを返す。不存在は22023、権限なしは42501。設定保存は既存event_editionsの管理者RLSを使用し、新規の公開更新APIは追加していません。
+本体/DB/API検査済み、ブラウザー実描画・手動回帰は保留。[SQL](../supabase/migrations/20261214000000_add_character_selection_modes.sql) / [検証記録](verification.md)。
+
+## 入賞ラインの限定取得（2026-12-15）
+`get_my_award_line(p_event_id uuid)` → `{status, score}`。status=score/guaranteed/hidden/closed、score時だけ確認済み得点（0含む）、それ以外null。authenticatedのみ実行可能、SECURITY DEFINER、search_path空、auth.uidなしは42501。対象不存在/null/非active/期間外はclosed。既存の開始以上・終了以下の判定を使用。
+
+本人の保存済み回答なし、N未設定、設定外分類はhidden。本人レビューが未確認/無効/得点なしでも拒否しません。同じ開催回・応募部門（pairなら同じキャラ、freeなら合同）で、設定内のverified/得点ありを得点降順・更新日時昇順に並べ、N番目の得点だけ返します。上位10名制限はなく100位まで可能。人数不足はguaranteed。公開フラグには依存しません。
+
+入力に他人のuser_idや任意の分類は指定できません。返却はstatus/scoreのみで名前・ID・画像・管理者メモを含めず、既存の全件取得RLSや公開ランキング認可は緩和しません。旧get_my_rank_neighborは互換用に維持。
+
+get_event_settings、list_my_submission_history、list_public_ranking_eventsへaward_rank_limitを追加。公開候補は8フィールド、公開ランキング行は従来の6フィールドを維持。nullを0等へ変換しません。[追加SQL](../supabase/migrations/20261215010000_add_award_rank_limits.sql) / [DBテスト](../supabase/tests/award_rank_limits.sql)。32項目と既存187項目、実HTTP28項目成功。本番未適用、実ブラウザー保留。[検証記録](verification.md)。
