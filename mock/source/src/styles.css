@@ -2015,3 +2015,15 @@ html .login-page .login-panel {
 .character-check-grid small { display:block; font-size:.75rem; }
 .character-mode-help { line-height:1.7; }
 .ranking-character { overflow-wrap:anywhere; }
+
+/* v17: award cutoff stays inline on mobile too. */
+.entry-award-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.entry-award-line h2 { margin: 0; flex: 0 0 auto; }
+.entry-award-line > div { min-width: 0; text-align: right; }
+.award-rank-setting { display: grid; gap: 8px; margin-top: 24px; }
+.award-rank-input { display: flex; align-items: center; gap: 10px; }
+.award-rank-input input { width: 100px; }
+@media (max-width: 620px) {
+  .entry-award-line { padding: 16px; gap: 12px; }
+  .entry-award-line .field-error { font-size: 13px; }
+}

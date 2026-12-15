@@ -30,6 +30,7 @@
 | is_active | boolean、既定false、true行は部分一意indexで最大1行 |
 | division_settings | 必須jsonb。部門ID→name/description/eligibility/requiresProof/order。1〜10部門。詳細は後述 |
 | ranking_published | 必須boolean、既定false。一般向けランキング公開。既存回も追加migrationで非公開となり、管理者が明示保存した回だけ公開 |
+| award_rank_limit | nullable integer、既定3、nullまたは1〜100。開催回共通の表彰対象上位N位 |
 | page_images_path | nullable text、値があるなら `id/page-images.zip` に一致 |
 | created_at / updated_at | 必須timestamptz、既定now() |
 | updated_by | nullable UUID、profiles参照 |
@@ -135,3 +136,6 @@ UPDATEは開催回の行ロックを保持した状態で、回答がある部�
 回答がある実キャラの対象除外は拒否（レビュー状態によらず）。指定なしは実キャラを固定しないため対象限定への変更可。回答保存と設定変更は同じevent_editions行ロックを使用し、先に回答が確定すれば除外拒否、設定が先なら新対象を検証します。全員対象の再送信で旧キャラが指定なしになる場合も、AFTER UPDATEのレビューリセットで未確認へ戻します。
 get_event_character_usageはadminの認証を内部確認して名簿ID別件数だけを返す。内部ヘルパーcharacter_roster_ids/all_event_characters/character_rank_eligibleとトリガー関数の一般実行権限はありません。既存テーブル/Storage RLSを維持します。
 [DB検査](../supabase/tests/character_selection.sql)32項目、既存155項目、独立接続での競合8項目を確認。ローカルDBに追加分適用済み、本番適用は未実施。[検証記録](verification.md)。
+
+## 表彰対象順位（2026-12-15）
+[追加SQL](../supabase/migrations/20261215010000_add_award_rank_limits.sql)でaward_rank_limitを追加。既存回は3、nullは未設定。CHECKで1〜100に制限し、既存の管理者INSERT/UPDATE RLSを維持。submissionsやレビューを変更・再集計保存しません。Nは取得時の現在設定を使用し、参加履歴も更新後のNへ追従します。一般のUPDATEは0行、未認証のRPCは拒否をDB/実HTTPで確認。[API](api.md)。ローカル適用済み、本番未適用。

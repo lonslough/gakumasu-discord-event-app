@@ -41,6 +41,7 @@ function SettingsView() {
   const [rules, setRules] = useState('')
   const [eventName, setEventName] = useState('')
   const [rankingPublished, setRankingPublished] = useState(false)
+  const [awardRankLimit, setAwardRankLimit] = useState('3')
   const [submissionStart, setSubmissionStart] = useState('')
   const [submissionEnd, setSubmissionEnd] = useState('')
   const [characterMode, setCharacterMode] = useState<'pair' | 'free'>('pair')
@@ -85,6 +86,7 @@ function SettingsView() {
       setRules('')
       setEventName('')
       setRankingPublished(false)
+      setAwardRankLimit(events[0] ? String(events[0].award_rank_limit ?? '') : '3')
       setSubmissionStart('')
       setSubmissionEnd('')
       setCharacterMode('pair')
@@ -97,6 +99,7 @@ function SettingsView() {
     setRules(selected.rules_description)
     setEventName(selected.name)
     setRankingPublished(Boolean(selected.ranking_published))
+    setAwardRankLimit(String(selected.award_rank_limit ?? ''))
     setSubmissionStart(toLocalDateTime(selected.submission_start_at))
     setSubmissionEnd(toLocalDateTime(selected.submission_end_at))
     setCharacterMode(selected.character_selection_mode ?? 'pair')
@@ -126,6 +129,10 @@ function SettingsView() {
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!session || submitting || rules.length > maxRulesLength) return
+    if (awardRankLimit !== '' && (!Number.isInteger(Number(awardRankLimit)) || Number(awardRankLimit) < 1 || Number(awardRankLimit) > 100)) {
+      setError('表彰対象順位は1〜100の整数で入力してください。')
+      return
+    }
     const normalizedDivisions = normalizeDivisions(divisions)
     const invalidDivisions = divisionError(normalizedDivisions)
     if (invalidDivisions) { setError(invalidDivisions); return }
@@ -160,6 +167,7 @@ function SettingsView() {
       name: eventName.trim(),
       division_settings: normalizedDivisions,
       ranking_published: rankingPublished,
+      award_rank_limit: awardRankLimit === '' ? null : Number(awardRankLimit),
       rules_description: rules,
       submission_start_at: submissionStart ? new Date(submissionStart).toISOString() : null,
       submission_end_at: submissionEnd ? new Date(submissionEnd).toISOString() : null,
@@ -292,6 +300,12 @@ function SettingsView() {
                 ランキングを公開する
               </label>
               <small>ログインしたユーザーに、この開催回のランキングを公開します。「設定を保存」で反映されます。</small>
+              <label className="award-rank-setting" htmlFor="award-rank-limit">
+                表彰対象順位
+                <span className="award-rank-input"><span>上位</span><input id="award-rank-limit" type="number" min={1} max={100} step={1}
+                  value={awardRankLimit} onChange={event => setAwardRankLimit(event.target.value)} aria-describedby="award-rank-help" /><span>位まで</span></span>
+                <small id="award-rank-help">上位何位までを表彰するか指定します（1〜100位）。空欄は未設定です。「設定を保存」で反映されます。</small>
+              </label>
             </fieldset>
             <fieldset className="settings-section">
               <legend>応募期間</legend>

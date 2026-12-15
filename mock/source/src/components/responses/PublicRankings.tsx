@@ -98,7 +98,7 @@ function PublicRankingsView() {
       </section>
       {rankingLoading && <div className="spinner" aria-label="ランキングを読み込み中" />}
       {!rankingLoading && result?.error && <div className="notice error" role="alert">{result.error}</div>}
-      {!rankingLoading && result && !result.error && <ResponseRankings combined={combined} key={selectedEventId} rankings={rankings} characters={selected.character_options} divisionSettings={selected.division_settings} />}
+      {!rankingLoading && result && !result.error && <ResponseRankings awardRankLimit={selected.award_rank_limit} combined={combined} key={selectedEventId} rankings={rankings} characters={selected.character_options} divisionSettings={selected.division_settings} />}
     </>}
   </main>
 }

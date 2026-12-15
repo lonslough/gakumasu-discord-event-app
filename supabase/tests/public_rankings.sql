@@ -63,8 +63,8 @@ select set_config('request.jwt.claim.sub', 'ae000000-0000-0000-0000-000000000001
 
 select is(jsonb_array_length(public.list_public_ranking_events()), 2, 'list contains only published editions');
 select is(public.list_public_ranking_events()->0->>'name', 'Published empty', 'event list ordered newest first');
-select is((select count(*)::integer from jsonb_object_keys(public.list_public_ranking_events()->0)), 7, 'event list returns seven display fields including selection mode');
-select ok((public.list_public_ranking_events()->0) ?& array['id','name','is_active','character_options','character_selection_mode','division_settings','created_at'], 'event list includes required display fields only');
+select is((select count(*)::integer from jsonb_object_keys(public.list_public_ranking_events()->0)), 8, 'event list returns eight display fields including award limit');
+select ok((public.list_public_ranking_events()->0) ?& array['id','name','is_active','character_options','character_selection_mode','division_settings','award_rank_limit','created_at'], 'event list includes required display fields only');
 select is(public.get_public_rankings('ae000000-0000-0000-0001-000000000003'), '[]'::jsonb, 'published edition with no submissions returns empty array');
 select is(jsonb_array_length(public.get_public_rankings('ae000000-0000-0000-0001-000000000002')), 12, 'top ten plus other character and division');
 select is((select count(*)::integer from jsonb_array_elements(public.get_public_rankings('ae000000-0000-0000-0001-000000000002')) r where r->>'category'='sena' and r->>'entry_division'='open'), 10, 'only top ten per category and division');

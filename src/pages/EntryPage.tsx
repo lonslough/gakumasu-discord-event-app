@@ -230,9 +230,9 @@ export function EntryPage() {
           {failure}
         </div>
       )}
-      {session && eventSettings?.accepting_submissions && (
+      {session && eventSettings?.accepting_submissions && eventSettings.award_rank_limit !== null && existing && (
         <EntryRankPoints
-          key={`${session.user.id}:${eventSettings.event_id}:${rankRevision}`}
+          key={`${session.user.id}:${eventSettings.event_id}:${eventSettings.award_rank_limit}:${rankRevision}`}
           eventId={eventSettings.event_id}
         />
       )}

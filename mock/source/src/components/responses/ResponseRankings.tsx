@@ -14,13 +14,14 @@ export interface RankingDisplayRow {
 
 interface ResponseRankingsProps {
   rankings: Record<Category, Record<EntryDivision, RankingDisplayRow[]>>
+  awardRankLimit?: number | null
   divisionSettings?: DivisionSettings
   combined?: boolean
   characters: CharacterOption[]
 }
 
 
-export function ResponseRankings({ rankings, characters, divisionSettings, combined = false }: ResponseRankingsProps) {
+export function ResponseRankings({ rankings, characters, divisionSettings, awardRankLimit = null, combined = false }: ResponseRankingsProps) {
   const [selectedCategory, setSelectedCategory] = useState<Category>(characters[0]?.id ?? '')
   useEffect(() => {
     if (!characters.some((character) => character.id === selectedCategory))
@@ -61,7 +62,7 @@ export function ResponseRankings({ rankings, characters, divisionSettings, combi
                 <ol>
                   {rows.slice(0, 10).map((row, index) => (
                     <li
-                      className={index < 3 ? `top top-${index + 1}` : ''}
+                      className={index < (awardRankLimit ?? 3) ? `top top-${index + 1}` : ''}
                       key={row.id}
                     >
                       <span className="rank">{index + 1}</span>
