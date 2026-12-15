@@ -186,3 +186,15 @@ Actionsのdb push --linkedがIPv6へ接続して失敗するため、Management 
 - Node22のlint/build・DB lint成功。ビルドには大きなchunkの既存警告あり。dist/mock配布JS/CSSと承認済みモックのバイト一致、docs相互リンクと全6画面/所属モーダル/旧URL/未知URLの対応を再照合。
 
 Chromeの対象ウィンドウ選択は「Computer Use was not approved to use Google Chrome」で拒否。実ブラウザーでのPC/スマホ・両テーマ描画と全画面手動回帰は保留。上記自動/HTTP/SQL検査を手動受入完了とは扱いません。[設定](screens/admin-settings.md) / [回答入力](screens/entry.md) / [ランキング](screens/admin-responses.md) / [履歴](screens/history.md)。
+
+## 2026-12-15 v18：確認状態によらない提出画像の差し替え
+
+ユーザーがモックv18を「承認」。origin/develop起点のfix/allow-reviewed-submission-imagesで、画像変更を拒否していたDBトリガー・関数を新規migrationで削除しました。既存migration・RLS・Storageポリシー・レビューリセット処理は改変していません。
+
+- 修正前: 同じ追加DBテストで確認済み・無効の差し替え失敗を再現（31の検証不一致）。修正後: [新規DBテスト](../supabase/tests/submission_image_changes.sql)85項目成功。3状態×4画像の本人upsert、パス保存、得点・確認メタデータのリセット/維持、メモ保持、同一画像・名前保存、旧deck解消、レビューなし、他人・他人の画像パス・証明不足・部門変更・開始前/終了後/inactive拒否を検証。
+- 新規DB: このブランチの全migrationを一時プロジェクトgakumasu-image-change-validationへ新規適用。全7SQL272項目成功、DB lint成功。既存ローカルDBには別ブランチのaward設定があり公開ランキングのキー数テストが1件不一致だったため、新規DBで全件成功を確認しました。既存の設定やデータをresetしていません。
+- 実HTTP61項目: ローカルAuth/PostgREST/Storageで、pending/verified/invalidそれぞれの結果・PID・総出席日数画像を実アップロードし、ブラウザーと同じon_conflict upsert→新規GET→レビュー確認→旧画像削除→新画像downloadを確認。別ユーザーのupsert・受付終了後の拒否も成功。専用fixtureと画像を除去し元のactive回を復元済み。認証情報はログや文書へ保存していません。
+- Node22で既存UI188件、lint、型検査/本番build成功。既存heic2anyの大きいchunk警告のみ。モックのメモリー検証10項目も成功。承認時のモック処理・JS/CSSは維持しました。
+- 全6画面・モーダル・ルートをソースで照合。回答入力の保存、参加履歴とランキングへの次回取得時の反映を設計書へ更新。ログイン・ユーザー登録・設定、旧/admin/rules転送と未定義URL、認証ガードの変更はありません。
+
+実ブラウザーのPC/スマホ・テーマ別描画、フォーム選択から再読込までの手動操作・全画面手動回帰は未確認です。IABはbrowser access host unavailable、Chrome操作は自動承認レビューがComputer Use was not approved to use Google Chromeとして拒否。前段で判明した同じ障害への反復・回避は行いません。実DB/API検証をブラウザー手動確認済みとは扱いません。本番migration適用・デプロイは未実施です。

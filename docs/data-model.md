@@ -81,10 +81,9 @@ booleanのid=trueを主キーとする単一行。rules_description、updated_at
 | prevent_entry_division_change | entry_division更新前、値が変われば例外 |
 | reject_submission_outside_period | INSERT/UPDATE前、対象event_idが非activeまたは期間外なら例外 |
 | validate_submission_character | 全INSERT/UPDATE前に開催回をロック。全員freeなら指定なしへ正規化、他は対象検証。指定なし以外の旧値を同じ回で維持する更新は互換保持 |
-| reject_reviewed_submission_image_change | 4画像パス更新前、パス差分がありレビューがpending以外なら例外 |
 | reset_submission_review_on_submission_change | category/score/deckに実差分のあるUPDATE後、score・確認日時・確認者をnull、状態をpending。メモは保持 |
 
-初心者証明だけの差分や名前だけの差分はレビューリセット対象外です。画像パスの保護はレビュー未作成の場合にも更新を許可します。categoryの検査は現在の開催回のID存在を確認し、enabledによる検査ではありません。
+初心者証明だけの差分や名前だけの差分はレビューリセット対象外です。提出画像はpending/verified/invalidおよびレビュー未作成のすべてで変更できます。確認済み・無効の回答でもcategory/score/deckに実差分があれば、上記トリガーが得点・確認日時・確認者を消去してpendingへ戻し、管理者メモを保持します。画像変更を拒否していたトリガーと専用関数は[画像差し替え許可SQL](../supabase/migrations/20261215020000_allow_reviewed_submission_image_changes.sql)で削除しました。本人制限・期間判定・応募部門固定・必須証明・画像パスの所有者制約は維持します。
 
 ## RLSとSQL権限
 

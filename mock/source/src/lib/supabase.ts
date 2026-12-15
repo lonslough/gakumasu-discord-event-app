@@ -192,7 +192,8 @@ function query(table) {
   if(existing&&existing.entry_division!==v.entry_division) return {data:null,error:new Error('division_immutable')}
   if(requiresDivisionProof(event.division_settings,v.entry_division)&&(!v.beginner_proof_image_path||!v.login_days_proof_image_path)) return {data:null,error:new Error('proof_required')}
  }
- if(table==='submissions'&&existing) { const review=reviews.find(r=>r.submission_id===existing.id); const changed=['score_image_path','deck_image_path','beginner_proof_image_path','login_days_proof_image_path'].some(k=>existing[k]!==v[k]); if(review?.verification_status==='verified'&&changed) return {data:null,error:new Error('reviewed_image_locked')}; if(review&&['category','score_image_path','deck_image_path'].some(k=>existing[k]!==v[k])) Object.assign(review,{verification_status:'pending',confirmed_score:null,verified_at:null,verified_by:null}) }
+ // Image replacement is allowed regardless of review status. Result changes need a new review.
+ if(table==='submissions'&&existing) { const review=reviews.find(r=>r.submission_id===existing.id); if(review&&['category','score_image_path','deck_image_path'].some(k=>existing[k]!==v[k])) Object.assign(review,{verification_status:'pending',confirmed_score:null,verified_at:null,verified_by:null}) }
  if(existing) Object.assign(existing,structuredClone(v),{updated_at:now()}); else { existing={id:crypto.randomUUID(),created_at:now(),updated_at:now(),is_active:false,ranking_published:false,page_images_path:null,...structuredClone(v)}; rows.push(existing) }; matched.push(existing)
  }
  }

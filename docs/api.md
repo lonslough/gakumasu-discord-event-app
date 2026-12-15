@@ -6,6 +6,8 @@
 
 Supabase JS SDKを使用し、DB操作は認証セッションとRLS、Storage操作はバケットポリシーで制御します。主要な直接操作はprofilesの本人取得、event_editionsの一覧・作成・更新、submissionsの本人/開催回取得とupsert、submission_reviewsのupsertです。HTTP層を包む独自のRESTサーバーはありません。
 
+submissionsの`(event_id,user_id)` upsertは、受付期間中の本人であれば確認状態によらず提出画像を更新できます。結果画像変更時はレビューがpendingとなり、得点・確認日時・確認者を消去します。証明画像のみの変更では確認状態を維持します。確認状態を理由にP0001を返す画像変更拒否は廃止しました。期間外のP0001や応募部門固定の検証は維持します。[DB](data-model.md)。
+
 ## RPC
 
 | RPC | 入力 | 戻り値・用途 |
