@@ -147,3 +147,5 @@ Supabase Workflowに[部門DBテスト](../supabase/tests/divisions.sql)を追�
 ## キャラクターモードmigration（2026-12-14）
 本体v16には[20261214000000_add_character_selection_modes.sql](../supabase/migrations/20261214000000_add_character_selection_modes.sql)が必要です。ローカルでは既存データを保持して追加分だけ適用済み。本番への適用・push・デプロイは未実施。
 Supabase Workflowに[character_selection.sql](../supabase/tests/character_selection.sql)を追加。DB全187項目、UI188件、HTTP24項目、競合8項目、Node22 lint/buildとDB lint成功。ビルドには従来の大きなchunkの警告があります。全画面の実ブラウザー手動回帰とPC/スマホ描画はChrome操作不許可のため保留です。[検証記録](verification.md)。
+
+2026-12-15: Supabase validateジョブへ[提出画像差し替えDBテスト](../supabase/tests/submission_image_changes.sql)を追加。全migrationを新規適用した専用ローカルDBでも実行し、確認状態ごとのupsertと既存制限の回帰を検証します。変更を本番へ反映するには新規migration `20261215020000_allow_reviewed_submission_image_changes.sql` の適用が必要です。fixブランチのpushでは本番DBへ適用しません。
