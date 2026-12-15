@@ -187,6 +187,19 @@ Actionsのdb push --linkedがIPv6へ接続して失敗するため、Management 
 
 Chromeの対象ウィンドウ選択は「Computer Use was not approved to use Google Chrome」で拒否。実ブラウザーでのPC/スマホ・両テーマ描画と全画面手動回帰は保留。上記自動/HTTP/SQL検査を手動受入完了とは扱いません。[設定](screens/admin-settings.md) / [回答入力](screens/entry.md) / [ランキング](screens/admin-responses.md) / [履歴](screens/history.md)。
 
+
+## 2026-12-15：表彰対象順位・入賞ライン（承認モックv17）
+開催回共通の任意N（1〜100、null許可、既定3）と本人向け限定get_my_award_lineを実装。旧直前ポイント表示を置換し、参加履歴と管理/一般ランキングも同じNへ連動。全6画面、各所属モーダル、旧/admin/rules転送と未定義URLをRoutes.tsx/実装から再照合。ルート追加なし。ログイン/ユーザー管理/画像処理の境界維持をソースで確認。
+
+- UI: 205件成功。設定入力/継承/null/保存/再訪、入賞ライン取得・非表示・保存後再取得・遅延応答、履歴判定、上位10名表示とN強調を確認。
+- DB: 219項目成功（新規[表彰順位テスト](../supabase/tests/award_rank_limits.sql)32＋既存187）。権限・本人分類・0点・100位・同点・人数不足・設定なし・指定なし・開始/終了ちょうど・期間外・返却情報を確認。
+- 実HTTP: ローカル127.0.0.1:54321で28項目成功。管理保存・一般変更拒否・匿名拒否・任意user_id拒否・非公開時取得・nullと再ログイン復元・公開候補Nを確認。テスト専用行は除去し元のactive回を復元。
+- npm run lint、npm run build成功（既存chunkサイズ警告あり）。Supabase db lint --local --level warning --fail-on warning成功、No schema errors found。Node v24.22.3、既存のNode>=22.12要件内。
+- [追加migration](../supabase/migrations/20261215010000_add_award_rank_limits.sql)はローカル適用済み。本番未適用・push/デプロイなし。ローカルの既存migration/データは保持しdb resetなし。
+- 実ブラウザーは保留。接続ホストなし。ユーザーの許可後もタスク用Chromeの操作がツール側で拒否。PC/スマホ/両テーマ実描画、クリック・再読込後保存・全画面手動回帰、スクリーンショットは未確認。自動テスト/HTTP/ソース照合を手動テスト済みとは扱わない。
+
+残件はブラウザー操作許可が利用できる環境での全ACと全画面手動回帰。実装済みの現状のみ設計へ反映し、検証完了とはしていません。
+
 ## 2026-12-15 v18：確認状態によらない提出画像の差し替え
 
 ユーザーがモックv18を「承認」。origin/develop起点のfix/allow-reviewed-submission-imagesで、画像変更を拒否していたDBトリガー・関数を新規migrationで削除しました。既存migration・RLS・Storageポリシー・レビューリセット処理は改変していません。

@@ -10,7 +10,7 @@ vi.mock('../lib/supabase', () => ({ supabase: { rpc: mocks.rpc,
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'self' } } }) }))
 
 const row = (overrides: Partial<SubmissionHistory> = {}): SubmissionHistory => ({
-  rank: 1, id: 'submission', event_id: 'event', event_name: '第1回', is_active: false,
+  award_rank_limit: 3, rank: 1, id: 'submission', event_id: 'event', event_name: '第1回', is_active: false,
   character_options: [{ id: 'sena', name: '十王 星南', shortName: 'SENA', enabled: true }],
   discord_username: 'サーバー名', producer_name: 'P名', category: 'sena', entry_division: 'open',
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-02T00:00:00Z',
@@ -27,6 +27,15 @@ describe('参加履歴', () => {
     mocks.download.mockReset().mockResolvedValue({ data: new Blob(['image']), error: null })
     vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:history'), revokeObjectURL: vi.fn() })
   })
+
+  it.each([[5, 4, '4位'], [3, 4, 'ランク外'], [null, 100, '100位'], [null, null, '—']])(
+    '表彰順位%s・本人順位%sで%sを表示', async (limit, rank, label) => {
+      mocks.rpc.mockResolvedValue({ data: [row({ award_rank_limit: limit as number | null, rank: rank as number | null })], error: null })
+      show()
+      const table = await screen.findByRole('table', { name: '参加履歴' })
+      expect(within(table).getByText(label as string)).toBeInTheDocument()
+    },
+  )
 
   it('現在回と過去回の参加情報をAPI順に表示し編集操作を出さない', async () => {
     mocks.rpc.mockResolvedValue({ data: [row({ id: 'new', event_name: '第2回', is_active: true }), row()], error: null })

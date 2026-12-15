@@ -224,7 +224,7 @@ function AdminResponsesView() {
 
       {error && <div className="notice error">{error}</div>}
       <ResponseStats hideCharacterCounts={allCharactersIncluded(events.find(event => event.id === selectedEventId)?.character_selection_mode, events.find(event => event.id === selectedEventId)?.character_options ?? [])} registered={registered} stats={stats} characters={characters} />
-      <ResponseRankings combined={combined} rankings={rankings} characters={characters} divisionSettings={divisionSettings} />
+      <ResponseRankings awardRankLimit={events.find(event => event.id === selectedEventId)?.award_rank_limit} combined={combined} rankings={rankings} characters={characters} divisionSettings={divisionSettings} />
       <ResponsesTable
         divisionSettings={divisionSettings}
         rows={filtered}

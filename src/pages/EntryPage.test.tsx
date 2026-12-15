@@ -21,7 +21,7 @@ vi.mock('../lib/entryService', async importOriginal => ({
 }))
 
 const settings: EventSettings = {
-  event_id: 'current', event_name: '第6回', server_now: '2026-10-20T00:00:00Z',
+  award_rank_limit: 3, event_id: 'current', event_name: '第6回', server_now: '2026-10-20T00:00:00Z',
   submission_start_at: null, submission_end_at: null, accepting_submissions: true, rules_description: '',
   character_options: [
     { id: 'sena', name: '十王 星南', shortName: 'SENA', enabled: true },
@@ -36,12 +36,12 @@ const submission: Submission = {
 }
 const show = () => render(<MemoryRouter><EntryPage /></MemoryRouter>)
 
-describe('回答入力の1つ上の順位のポイント', () => {
+describe('回答入力の入賞ライン', () => {
   beforeEach(() => {
     mocks.maybeSingle.mockReset().mockResolvedValue({ data: submission, error: null })
     mocks.saveEntry.mockReset().mockResolvedValue(undefined)
     mocks.rpc.mockReset().mockImplementation(name => Promise.resolve({
-      data: name === 'get_event_settings' ? settings : { status: 'ranked', higher_score: 28000 }, error: null,
+      data: name === 'get_event_settings' ? settings : { status: 'score', score: 28000 }, error: null,
     }))
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
@@ -52,7 +52,7 @@ describe('回答入力の1つ上の順位のポイント', () => {
   })
   function newAnswer(config: EventSettings) {
     mocks.maybeSingle.mockResolvedValue({ data: null, error: null })
-    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? config : { status: 'unranked', higher_score: null }, error: null }))
+    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? config : { status: 'hidden', score: null }, error: null }))
   }
   async function fillParticipant() {
     fireEvent.click(await screen.findByRole('button', { name: '確認しました' }))
@@ -80,7 +80,7 @@ describe('回答入力の1つ上の順位のポイント', () => {
   it('本人回答の読込完了まで待ち、保存済みの回答と選択を保持する', async () => {
     let finish!: (result: unknown) => void
     mocks.maybeSingle.mockImplementation(() => new Promise(resolve => { finish = resolve }))
-    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? soleSettings() : { status: 'unranked', higher_score: null }, error: null }))
+    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? soleSettings() : { status: 'hidden', score: null }, error: null }))
     show()
     await waitFor(() => expect(mocks.maybeSingle).toHaveBeenCalled())
     expect(screen.queryByRole('radio', { name: '唯一の部門' })).not.toBeInTheDocument()
@@ -103,7 +103,7 @@ describe('回答入力の1つ上の順位のポイント', () => {
     mocks.maybeSingle.mockResolvedValue({ data: null, error: null })
     let settingsCalls = 0
     mocks.rpc.mockImplementation(name => {
-      if (name !== 'get_event_settings') return Promise.resolve({ data: { status: 'unranked', higher_score: null }, error: null })
+      if (name !== 'get_event_settings') return Promise.resolve({ data: { status: 'hidden', score: null }, error: null })
       const config = soleSettings()
       if (++settingsCalls === 1) {
         config.submission_end_at = config.server_now
@@ -124,26 +124,26 @@ describe('回答入力の1つ上の順位のポイント', () => {
     const card = score.closest('section')!
     expect(card.previousElementSibling).toHaveClass('notice')
     expect(card.nextElementSibling?.tagName).toBe('FORM')
-    expect(card).toHaveTextContent('1つ上の順位のポイント')
-    expect(mocks.rpc).toHaveBeenCalledWith('get_my_rank_neighbor', { p_event_id: 'current' })
+    expect(card).toHaveTextContent('入賞ライン')
+    expect(mocks.rpc).toHaveBeenCalledWith('get_my_award_line', { p_event_id: 'current' })
     fireEvent.click(screen.getByRole('radio', { name: /雨夜 燕/ }))
     expect(screen.getByText('28,000')).toBeInTheDocument()
-    expect(mocks.rpc.mock.calls.filter(([name]) => name === 'get_my_rank_neighbor')).toHaveLength(1)
+    expect(mocks.rpc.mock.calls.filter(([name]) => name === 'get_my_award_line')).toHaveLength(1)
   })
 
   it.each([
-    ['first', null, '現在1位です'], ['ranked', 0, '0'],
-  ])('%s / %sを表示', async (status, higher_score, label) => {
-    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? settings : { status, higher_score }, error: null }))
+    ['guaranteed', null, '入賞確定'], ['score', 0, '0'],
+  ])('%s / %sを表示', async (status, score, label) => {
+    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? settings : { status, score }, error: null }))
     show()
     expect(await screen.findByText(label!)).toBeInTheDocument()
   })
 
-  it.each(['unranked', 'closed'])('%sでは見出しも含めて非表示', async status => {
-    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? settings : { status, higher_score: null }, error: null }))
+  it.each(['hidden', 'closed'])('%sでは見出しも含めて非表示', async status => {
+    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? settings : { status, score: null }, error: null }))
     show()
     await screen.findByRole('button', { name: '回答を上書きする' })
-    await waitFor(() => expect(screen.queryByText('1つ上の順位のポイント')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('入賞ライン')).not.toBeInTheDocument())
   })
 
   it.each(['response', 'exception'])('取得失敗（%s）で入力を維持し再試行ボタンを追加しない', async kind => {
@@ -164,11 +164,11 @@ describe('回答入力の1つ上の順位のポイント', () => {
     expect(screen.queryByRole('button', { name: '再試行' })).not.toBeInTheDocument()
   })
 
-  it('保存成功後に再取得し、確認待ちになった場合は欄を消す', async () => {
+  it('保存成功後に再取得し、本人が確認待ちでも新しい入賞ラインを表示する', async () => {
     let rankCalls = 0
     mocks.rpc.mockImplementation(name => {
       if (name === 'get_event_settings') return Promise.resolve({ data: settings, error: null })
-      const data = ++rankCalls === 1 ? { status: 'ranked', higher_score: 28000 } : { status: 'unranked', higher_score: null }
+      const data = ++rankCalls === 1 ? { status: 'score', score: 28000 } : { status: 'score', score: 25000 }
       return Promise.resolve({ data, error: null })
     })
     show()
@@ -177,38 +177,48 @@ describe('回答入力の1つ上の順位のポイント', () => {
     fireEvent.click(screen.getByRole('button', { name: '回答を上書きする' }))
     fireEvent.click(await screen.findByRole('button', { name: '確認' }))
     await screen.findByText('回答を保存しました。')
-    await waitFor(() => expect(screen.queryByText('1つ上の順位のポイント')).not.toBeInTheDocument())
+    await screen.findByText('25,000')
     expect(mocks.saveEntry).toHaveBeenCalledWith(expect.objectContaining({ userId: 'self', eventId: 'current', values: expect.objectContaining({ category: 'tsubame' }) }))
     expect(rankCalls).toBe(2)
+  })
+
+  it.each(['unset', 'unanswered'])('%sでは入賞ラインRPCも呼ばない', async kind => {
+    if (kind === 'unanswered') mocks.maybeSingle.mockResolvedValue({ data: null, error: null })
+    mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ?
+      { ...settings, award_rank_limit: kind === 'unset' ? null : 3 } : { status: 'score', score: 123 }, error: null }))
+    show()
+    await screen.findByRole('button', { name: kind === 'unanswered' ? '回答を送信する' : '回答を上書きする' })
+    expect(screen.queryByText('入賞ライン')).not.toBeInTheDocument()
+    expect(mocks.rpc).not.toHaveBeenCalledWith('get_my_award_line', expect.anything())
   })
 
   it('期間外はAPIを呼ばずポイント欄を表示しない', async () => {
     mocks.rpc.mockResolvedValue({ data: { ...settings, accepting_submissions: false }, error: null })
     show()
     expect(await screen.findByRole('button', { name: '回答を上書きする' })).toBeDisabled()
-    expect(screen.queryByText('1つ上の順位のポイント')).not.toBeInTheDocument()
-    expect(mocks.rpc).not.toHaveBeenCalledWith('get_my_rank_neighbor', expect.anything())
+    expect(screen.queryByText('入賞ライン')).not.toBeInTheDocument()
+    expect(mocks.rpc).not.toHaveBeenCalledWith('get_my_award_line', expect.anything())
   })
 
   it('受付終了の設定再取得で欄を消す', async () => {
     let settingsCalls = 0
     mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ?
       { ...settings, submission_end_at: settings.server_now, accepting_submissions: ++settingsCalls === 1 } :
-      { status: 'ranked', higher_score: 28000 }, error: null }))
+      { status: 'score', score: 28000 }, error: null }))
     show()
     await screen.findByText('28,000')
-    await waitFor(() => expect(screen.queryByText('1つ上の順位のポイント')).not.toBeInTheDocument(), { timeout: 2500 })
+    await waitFor(() => expect(screen.queryByText('入賞ライン')).not.toBeInTheDocument(), { timeout: 2500 })
     expect(screen.getByRole('button', { name: '回答を上書きする' })).toBeDisabled()
   })
 
   it('本人・開催回変更後に旧リクエストが解決しても表示を上書きしない', async () => {
     let finishOld: (value: unknown) => void = () => {}
     mocks.rpc.mockImplementation((_name, args) => args.p_event_id === 'old' ?
-      new Promise(resolve => { finishOld = resolve }) : Promise.resolve({ data: { status: 'ranked', higher_score: 9000 }, error: null }))
+      new Promise(resolve => { finishOld = resolve }) : Promise.resolve({ data: { status: 'score', score: 9000 }, error: null }))
     const view = render(<EntryRankPoints key="self:old" eventId="old" />)
     view.rerender(<EntryRankPoints key="other:new" eventId="new" />)
     await screen.findByText('9,000')
-    await act(async () => { finishOld({ data: { status: 'ranked', higher_score: 28000 }, error: null }) })
+    await act(async () => { finishOld({ data: { status: 'score', score: 28000 }, error: null }) })
     expect(screen.getByText('9,000')).toBeInTheDocument()
     expect(screen.queryByText('28,000')).not.toBeInTheDocument()
   })
@@ -224,14 +234,14 @@ describe('回答入力の1つ上の順位のポイント', () => {
     await waitFor(()=>expect(mocks.saveEntry).toHaveBeenCalledWith(expect.objectContaining({values:expect.objectContaining({category:unspecifiedCharacterId})})))
   })
   it('全員対象で既存キャラ回答を再送信すると指定なしで保存する', async () => {
-    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:characterRoster}:{status:'first',higher_score:null},error:null}))
+    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:characterRoster}:{status:'guaranteed',score:null},error:null}))
     show();fireEvent.click(await screen.findByRole('button',{name:'回答を上書きする'}))
     fireEvent.click(await screen.findByRole('button',{name:'確認'}))
     await waitFor(()=>expect(mocks.saveEntry).toHaveBeenCalledWith(expect.objectContaining({values:expect.objectContaining({category:unspecifiedCharacterId})})))
   })
   it('12名限定ではキャラ欄があり指定なしの既存回答は選択し直す必要がある', async () => {
     mocks.maybeSingle.mockResolvedValue({data:{...submission,category:unspecifiedCharacterId},error:null})
-    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:characterRoster.slice(1)}:{status:'unranked',higher_score:null},error:null}))
+    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:characterRoster.slice(1)}:{status:'hidden',score:null},error:null}))
     show();await screen.findByRole('heading',{name:'育成キャラクター'})
     fireEvent.click(screen.getByRole('button',{name:'回答を上書きする'}))
     expect(await screen.findByText('育成キャラクターを選択してください。')).toBeInTheDocument()
@@ -240,7 +250,7 @@ describe('回答入力の1つ上の順位のポイント', () => {
   it('確認後に全員対象から限定へ変わった場合は未指定で保存しない', async () => {
     let loads=0
     mocks.maybeSingle.mockResolvedValue({data:{...submission,category:unspecifiedCharacterId},error:null})
-    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:++loads===1?characterRoster:characterRoster.slice(1)}:{status:'first',higher_score:null},error:null}))
+    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:++loads===1?characterRoster:characterRoster.slice(1)}:{status:'guaranteed',score:null},error:null}))
     show();fireEvent.click(await screen.findByRole('button',{name:'回答を上書きする'}))
     fireEvent.click(await screen.findByRole('button',{name:'確認'}))
     expect(await screen.findByText('回答の保存に失敗しました。入力内容は維持されています。')).toBeInTheDocument()

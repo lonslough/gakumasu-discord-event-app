@@ -18,7 +18,7 @@ function HistoryRow({ row, onSelect }: { row: SubmissionHistory; onSelect: () =>
   }
   let rankLabel = '—'
   if (row.verification_status === 'verified' && row.confirmed_score !== null && row.rank !== null) {
-    rankLabel = row.rank <= 3 ? `${row.rank}位` : 'ランク外'
+    rankLabel = (row.award_rank_limit === null || row.rank <= row.award_rank_limit) ? `${row.rank}位` : 'ランク外'
   }
   return (
     <tr className="history-row" onClick={onSelect}>

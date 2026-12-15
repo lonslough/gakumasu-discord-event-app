@@ -61,28 +61,28 @@ export function EntryPage() {
   const [eventSettings, setEventSettings] = useState<EventSettings | null>(null)
   const [showingRules, setShowingRules] = useState(false)
   const rulesAutoShown = useRef(false)
-  const [rankResult, setRankResult] = useState<EntryRankResult>({ status: 'loading', higher_score: null })
+  const [rankResult, setRankResult] = useState<EntryRankResult>({ status: 'loading', score: null })
   const [rankRevision, setRankRevision] = useState(0)
   const [previewScenario, setPreviewScenario] = useState(getMockEntryScenario)
 
   useEffect(() => {
-    if (!session || !eventSettings?.event_id || !eventSettings.accepting_submissions) {
-      setRankResult({ status: 'closed', higher_score: null })
+    if (!session || !eventSettings?.event_id || !eventSettings.accepting_submissions || eventSettings.award_rank_limit === null) {
+      setRankResult({ status: 'closed', score: null })
       return
     }
     let cancelled = false
-    setRankResult({ status: 'loading', higher_score: null })
+    setRankResult({ status: 'loading', score: null })
     const fetchRank = async () => {
       try {
-        const { data, error } = await supabase.rpc('get_my_rank_neighbor', { p_event_id: eventSettings.event_id })
-        if (!cancelled) setRankResult(error || !data ? { status: 'error', higher_score: null } : data as EntryRankResult)
+        const { data, error } = await supabase.rpc('get_my_award_line', { p_event_id: eventSettings.event_id })
+        if (!cancelled) setRankResult(error || !data ? { status: 'error', score: null } : data as EntryRankResult)
       } catch {
-        if (!cancelled) setRankResult({ status: 'error', higher_score: null })
+        if (!cancelled) setRankResult({ status: 'error', score: null })
       }
     }
     void fetchRank()
     return () => { cancelled = true }
-  }, [session?.user.id, eventSettings?.event_id, eventSettings?.accepting_submissions, rankRevision])
+  }, [session?.user.id, eventSettings?.event_id, eventSettings?.accepting_submissions, eventSettings?.award_rank_limit, rankRevision])
 
   const load = useCallback(async () => {
     if (!session || !eventSettings?.event_id) return
@@ -252,7 +252,7 @@ export function EntryPage() {
           {failure}
         </div>
       )}
-      {eventSettings?.accepting_submissions && <EntryRankPoints result={rankResult} />}
+      {eventSettings?.accepting_submissions && eventSettings.award_rank_limit !== null && existing && <EntryRankPoints result={rankResult} />}
       <form onSubmit={requestSubmit} noValidate>
         <fieldset
           className="entry-form-fields"
