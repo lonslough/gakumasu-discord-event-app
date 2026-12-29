@@ -110,3 +110,5 @@ event_editions.award_rank_limitを管理者だけが保存。get_event_settings�
 
 ## Botからの一般ユーザー登録（2026-12-29）
 新しいregister-bot-userはDiscord Bot専用キーで一般ユーザーを作成するサーバー間APIです。既存の管理者JWTによる登録・再発行とは別の認証境界で、ユーザーJWT/管理者JWTでは新APIを呼べません。Auth/プロフィールは既存ログイン・一覧と共通。新APIは既存アカウントのパスワード更新や権限昇格を行いません。本番の新しい画面・ルートは追加せず、モックのAPI確認パネルは本番へ含めません。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用)。
+
+2026-12-29 v23: Bot登録APIはuserIdのみを受け付け、既存generatePasswordで生成した12文字をAuthへ登録し、成功応答だけで返します。既存登録/再発行の方式は維持。失敗/重複にパスワードは返さず、ログ・プロフィールへ保存しません。画面・ルートの変更なし。

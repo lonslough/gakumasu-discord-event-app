@@ -83,3 +83,5 @@ main由来の独立した画面確認用mockは [mock/README.md](../mock/README.
 2026-12-19 v21承認後: 回答入力の見出しに小さな（暫定）を追加し、本人の入賞内外によらずボーダー得点を表示。人数不足は最下位、0件は「-」。全6画面・所属モーダル・旧/admin/rules転送・未定義URLをルート/画面ソースと再照合し、変更は回答入力の表示と専用RPCのみ。認証・保存・他画面の操作に変更なし。UI205件・DB308項目・lint/build成功。実ブラウザー接続ホスト利用不能のため、PC/スマホ描画と全画面手動回帰は保留。[回答入力](screens/entry.md) / [検証記録](verification.md)。
 
 2026-12-29 v22承認後: Discord Bot専用の登録APIを追加。新本番UI/ルートはなく全6画面と所属モーダル、旧/admin/rules/未定義URLの対応を再照合。既存ログイン/登録/再発行/設定/回答/履歴/ランキングは維持。全261テスト・DB344項目・新APIの実HTTP27項目（Deno/Edge Runtime各）・既存API9項目・lint/build/DB lint/全5Function型検査成功。PC/スマホ実描画・全画面手動回帰とゲートウェイ経由の呼出しは保留。本番未適用。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用) / [ユーザー登録](screens/admin-users.md) / [検証記録](verification.md)。
+
+2026-12-29 v23承認後: Bot登録APIをuserIdのみ入力・既存方式でパスワード生成・成功Responseに返却へ変更。全6画面/所属モーダル/旧URL/未定義URLを再照合、ルートと本番UIは変更なし。全251テスト、実Edge Runtime/Authの69項目、lint/build、隔離環境で全5Function型検査成功。実ブラウザー/ゲートウェイ確認は保留。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用) / [検証](verification.md)。
