@@ -227,3 +227,9 @@ Node22.14で全261テスト（新ハンドラー56を含む）・lint/build成�
 ブラウザー操作はモック時点でNode18.18.0/必要22.22.0以上の不足により実行不能。PC/スマホ・テーマ別描画・全画面手動回帰を検証済みとは扱いません。ブラウザーツールのランタイム復旧後に再開する検証保留です。
 
 2026-12-29 CI追記: node_modulesを空のマウントで隠したDeno2.4.5の全5Function型検査で、GitHub Actionsと同じ@types/node欠落を再現。Supabase validateジョブのNode22セットアップ後へnpm ciを追加。プロジェクト内の隔離コピーへpackage.json/package-lock.json/deno.lock/Functionソースだけをコピーし、空の状態からnpm ci→deno check --frozen（全5Function）を実行して成功。既存ローカルnode_modulesを使った前回検証とは区別する。API/DB/画面の実装変更なし、GitHub上での再実行は未確認。
+
+## 2026-12-29 v23承認後：Bot登録のパスワード自動生成
+入力をuserIdだけにし、既存_shared/admin.tsのgeneratePasswordで12文字（英大文字/英小文字/数字各1以上）を生成。Authへ渡した同じ値を成功Responseのpasswordで返す。passwordを含む旧入力は400、重複/失敗はパスワードなし。専用キー/毎分10回/同一ID予約/一般role/既存管理者登録と再発行は維持。[API](api.md) / [呼出し例](operations.md#discord-bot登録apiの運用)。
+今回の検証: Node22で全251テスト（ハンドラー46）・lint/build成功。旧指定パスワードの入力条件テストを廃止/置換し、IDのみ入力/自動生成/成功時返却/生成失敗/失敗時非露出を確認。一時コピー内の旧テスト混入を発見してVitestで.tmp/**を除外。npm ciで構築した隔離環境に最新Functionソースを入れ、Deno2.4.5の全5Function check --frozen成功。DB/migration変更はなく、DB344項目はv22当時の結果として参照し今回再実行していません。
+Supabase Edge Runtime v1.74.2＋実Auth/PostgRESTで69項目成功。返却値の長さ/文字集合/必須文字種・その値でログイン・重複409後の維持・別ID別生成・旧password入力拒否・一般role・並列16件の10受付/6件429・同一ID201+409・プロフィール失敗500でパスワードなし/新Auth削除を検証。生成値/専用キー/ローカルserviceキーがAPIログにないことを検査し、証跡にもパスワード値を保存していません。試験ユーザー/限定失敗トリガー/専用DBオブジェクト/試験コンテナ/試験キーファイルを除去。利用者向けに生成済みのAPIキーファイルと既存データは保持。
+全6画面と所属モーダル、旧/admin/rules・未定義URLをソース再照合しルート・本番UIの変更なし。PC/スマホ描画と全画面手動回帰はブラウザーツールのNode18.18/必要22.22以上の不一致により引き続き保留。ゲートウェイ経由/本番DB適用・デプロイは未実施です。

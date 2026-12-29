@@ -383,3 +383,5 @@ v22承認後（2026-12-29）: 新Function/専用DB制限と予約排他/CI/運�
 本体は承認後、既存_shared/admin.tsのgeneratePasswordを再利用し、Authに登録した同じ生成値を成功Responseだけで返す予定。DB/既存Function/CI設定は変更不要。v22承認はv23に流用せず再承認待ち。
 
 v23確認: モックビルド・メモリー契約207項目成功。ブラウザーツールは今回もNode18.18/必要22.22以上の不一致で起動不可。PC/スマホ描画未確認。本体反映は承認待ち。
+
+v23承認後: 本体を既存generatePasswordの自動生成と成功Responseのpassword返却へ変更済み。全251テスト・実HTTP69項目・lint/build・隔離環境でDeno全5Function型検査成功。指定パスワードは入力不可。実描画未確認の制約は継続。本番デプロイは未実施。

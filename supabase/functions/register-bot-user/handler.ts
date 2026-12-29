@@ -13,6 +13,7 @@ export interface RegistrationStore {
 interface Dependencies {
   getApiKey(): string | undefined
   createStore(): RegistrationStore
+  generatePassword(): string
   log?(code: string, requestId: string): void
 }
 
@@ -92,17 +93,15 @@ export function createRegistrationHandler(dependencies: Dependencies) {
       try { input = JSON.parse(body.text) } catch { return fail(400, 'invalid_request') }
       if (!input || typeof input !== 'object' || Array.isArray(input)) return fail(400, 'invalid_request')
       const fields = input as Record<string, unknown>
-      if (Object.keys(fields).some(key => key !== 'userId' && key !== 'password')) return fail(400, 'invalid_request')
+      if (Object.keys(fields).some(key => key !== 'userId')) return fail(400, 'invalid_request')
       if (typeof fields.userId !== 'string') return fail(400, 'invalid_user_id')
       const userId = fields.userId.trim().toLowerCase()
       if (!/^[a-z0-9._-]{3,32}$/.test(userId)) return fail(400, 'invalid_user_id')
-      const password = fields.password
-      if (typeof password !== 'string' || password.length < 8 || password.length > 64 || /[^\x20-\x7E]/.test(password)
-        || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) return fail(400, 'invalid_password')
       if (await store.profileExists(userId)) return fail(409, 'already_exists')
       if (!await store.reserveUserId(userId)) return fail(409, 'already_exists')
       try {
         if (await store.profileExists(userId)) return fail(409, 'already_exists')
+        const password = dependencies.generatePassword()
         const created = await store.createAuth(userId, password)
         if ('conflict' in created) return fail(409, 'already_exists')
         try {
@@ -112,7 +111,7 @@ export function createRegistrationHandler(dependencies: Dependencies) {
           log('registration_profile_failed')
           return fail(500, 'create_failed')
         }
-        return json({ status: 'created', userId }, 201)
+        return json({ status: 'created', userId, password }, 201)
       } finally {
         try { await store.releaseUserId(userId) } catch { log('registration_reservation_release_failed') }
       }

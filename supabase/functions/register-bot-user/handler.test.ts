@@ -8,6 +8,7 @@ let configured: string | undefined
 let store: RegistrationStore
 let log: ReturnType<typeof vi.fn>
 let factory: ReturnType<typeof vi.fn>
+let generatePassword: ReturnType<typeof vi.fn>
 let handle: ReturnType<typeof createRegistrationHandler>
 
 beforeEach(() => {
@@ -24,10 +25,11 @@ beforeEach(() => {
     deleteAuth: vi.fn().mockResolvedValue(undefined),
   }
   factory = vi.fn(() => store)
-  handle = createRegistrationHandler({ getApiKey: () => configured, createStore: factory, log })
+  generatePassword = vi.fn(() => 'GeneratedAb2')
+  handle = createRegistrationHandler({ getApiKey: () => configured, createStore: factory, generatePassword, log })
 })
 
-function request(body: unknown = { userId: '  New-User  ', password: ' Aa1234 ' }, headers: Record<string, string> = {}, method = 'POST') {
+function request(body: unknown = { userId: '  New-User  ' }, headers: Record<string, string> = {}, method = 'POST') {
   return new Request('https://local.test/register-bot-user', {
     method, headers: { 'Content-Type': 'application/json', 'X-Registration-Key': key, ...headers },
     ...(method === 'GET' || method === 'OPTIONS' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
@@ -35,11 +37,12 @@ function request(body: unknown = { userId: '  New-User  ', password: ' Aa1234 ' 
 }
 
 describe('register-bot-user handler', () => {
-  it('creates a user preserving spaces and returns no password or UUID', async () => {
+  it('accepts ID only and returns the same generated password registered with Auth', async () => {
     const response = await handle(request())
     expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({ status: 'created', userId: 'new-user' })
-    expect(store.createAuth).toHaveBeenCalledWith('new-user', ' Aa1234 ')
+    expect(await response.json()).toEqual({ status: 'created', userId: 'new-user', password: 'GeneratedAb2' })
+    expect(generatePassword).toHaveBeenCalledOnce()
+    expect(store.createAuth).toHaveBeenCalledWith('new-user', 'GeneratedAb2')
     expect(store.createProfile).toHaveBeenCalledWith('new-auth-uuid', 'new-user')
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull()
@@ -84,6 +87,7 @@ describe('register-bot-user handler', () => {
     vi.mocked(store.consumeLimit).mockResolvedValue({ allowed: false, retryAfter: 12.2 })
     const response = await handle(request('invalid json'))
     expect(response.status).toBe(429)
+    expect(await response.json()).toEqual({ error: 'rate_limited' })
     expect(response.headers.get('Retry-After')).toBe('13')
     expect(store.profileExists).not.toHaveBeenCalled()
   })
@@ -93,20 +97,35 @@ describe('register-bot-user handler', () => {
     expect(store.createAuth).not.toHaveBeenCalled()
   })
   it.each([null, 123, 'ab', 'a'.repeat(33), 'a b', 'あいう'])('rejects invalid user ID', async userId => {
-    const response = await handle(request({ userId, password: 'Aa123456' }))
+    const response = await handle(request({ userId }))
     expect(response.status).toBe(400)
     expect(await response.json()).toEqual({ error: 'invalid_user_id' })
     expect(store.createAuth).not.toHaveBeenCalled()
   })
-  it.each([null, 123, 'Aa12345', 'Aa1' + 'x'.repeat(62), 'lowercase1', 'UPPERCASE1', 'NoNumbers', '12345678', 'Aa123456\n', 'Aa123456\t', 'Aa123456あ', 'Aa12345\x7f'])('rejects invalid passwords without mutation', async password => {
+  it.each([null, 123, '', 'Aa123456'])('rejects a supplied password field without generation or mutation', async password => {
     const response = await handle(request({ userId: 'example', password }))
     expect(response.status).toBe(400)
-    expect(await response.json()).toEqual({ error: 'invalid_password' })
+    expect(await response.json()).toEqual({ error: 'invalid_request' })
     expect(store.profileExists).not.toHaveBeenCalled()
+    expect(generatePassword).not.toHaveBeenCalled()
   })
-  it.each(['Aa123456', 'Aa1' + 'x'.repeat(61), ' Aa1234 ', 'Aa1234!"\\/#'])('accepts valid password boundary and symbols', async password => {
-    expect((await handle(request({ userId: 'example', password }))).status).toBe(201)
-    expect(store.createAuth).toHaveBeenCalledWith('example', password)
+  it('generates separately for each new registration', async () => {
+    generatePassword.mockReturnValueOnce('FirstPass2Ab').mockReturnValueOnce('NextPass3Abc')
+    const first = await handle(request({ userId: 'first-user' }))
+    const second = await handle(request({ userId: 'second-user' }))
+    expect((await first.json()).password).toBe('FirstPass2Ab')
+    expect((await second.json()).password).toBe('NextPass3Abc')
+    expect(store.createAuth).toHaveBeenNthCalledWith(1, 'first-user', 'FirstPass2Ab')
+    expect(store.createAuth).toHaveBeenNthCalledWith(2, 'second-user', 'NextPass3Abc')
+    expect(generatePassword).toHaveBeenCalledTimes(2)
+  })
+  it('creates no Auth when password generation fails and releases the reservation', async () => {
+    generatePassword.mockImplementation(() => { throw new Error('random unavailable') })
+    const response = await handle(request())
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'create_failed' })
+    expect(store.createAuth).not.toHaveBeenCalled()
+    expect(store.releaseUserId).toHaveBeenCalledWith('new-user')
   })
   it('rejects non-JSON but counts the attempt', async () => {
     expect((await handle(request('abc', { 'Content-Type': 'text/plain' }))).status).toBe(415)
@@ -123,13 +142,18 @@ describe('register-bot-user handler', () => {
   })
   it('does not overwrite an existing profile', async () => {
     vi.mocked(store.profileExists).mockResolvedValue(true)
-    expect((await handle(request())).status).toBe(409)
+    const response = await handle(request())
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: 'already_exists' })
     expect(store.createAuth).not.toHaveBeenCalled()
     expect(store.deleteAuth).not.toHaveBeenCalled()
+    expect(generatePassword).not.toHaveBeenCalled()
   })
   it('maps the Auth uniqueness race to 409 without deleting anything', async () => {
     vi.mocked(store.createAuth).mockResolvedValue({ conflict: true })
-    expect((await handle(request())).status).toBe(409)
+    const response = await handle(request())
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: 'already_exists' })
     expect(store.createProfile).not.toHaveBeenCalled()
     expect(store.deleteAuth).not.toHaveBeenCalled()
     expect(store.releaseUserId).toHaveBeenCalledWith('new-user')
@@ -139,12 +163,14 @@ describe('register-bot-user handler', () => {
     expect((await handle(request())).status).toBe(409)
     expect(store.createAuth).not.toHaveBeenCalled()
     expect(store.releaseUserId).not.toHaveBeenCalled()
+    expect(generatePassword).not.toHaveBeenCalled()
   })
   it('rechecks for an existing account after acquiring the reservation', async () => {
     vi.mocked(store.profileExists).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     expect((await handle(request())).status).toBe(409)
     expect(store.createAuth).not.toHaveBeenCalled()
     expect(store.releaseUserId).toHaveBeenCalledWith('new-user')
+    expect(generatePassword).not.toHaveBeenCalled()
   })
   it('fails closed on reservation errors', async () => {
     vi.mocked(store.reserveUserId).mockRejectedValue(new Error('private DB error'))
@@ -163,17 +189,19 @@ describe('register-bot-user handler', () => {
     expect(store.createAuth).not.toHaveBeenCalled()
   })
   it('does not leak failed Auth creation details', async () => {
-    vi.mocked(store.createAuth).mockRejectedValue(new Error(' Aa1234 ' + key))
+    vi.mocked(store.createAuth).mockRejectedValue(new Error('GeneratedAb2' + key))
     const response = await handle(request())
     expect(await response.json()).toEqual({ error: 'create_failed' })
     expect(JSON.stringify(log.mock.calls)).not.toContain(key)
-    expect(JSON.stringify(log.mock.calls)).not.toContain('Aa1234')
+    expect(JSON.stringify(log.mock.calls)).not.toContain('GeneratedAb2')
   })
   it.each([false, true])('cleans up only newly created Auth after a profile failure (cleanup fails=%s)', async cleanupFails => {
     vi.mocked(store.createProfile).mockRejectedValue(new Error('profile failure'))
     if (cleanupFails) vi.mocked(store.deleteAuth).mockRejectedValue(new Error('cleanup detail'))
     const response = await handle(request())
     expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'create_failed' })
+    expect(JSON.stringify(log.mock.calls)).not.toContain('GeneratedAb2')
     expect(store.deleteAuth).toHaveBeenCalledExactlyOnceWith('new-auth-uuid')
     expect(log).toHaveBeenCalledWith('registration_profile_failed', expect.any(String))
     if (cleanupFails) expect(log).toHaveBeenCalledWith('registration_cleanup_failed', expect.any(String))

@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.110.8'
-import { internalEmailForUserId } from '../_shared/admin.ts'
+import { generatePassword, internalEmailForUserId } from '../_shared/admin.ts'
 import { createRegistrationHandler, type RegistrationStore } from './handler.ts'
 
 function createStore(): RegistrationStore {
@@ -45,4 +45,4 @@ function createStore(): RegistrationStore {
   }
 }
 
-Deno.serve(createRegistrationHandler({ getApiKey: () => Deno.env.get('BOT_REGISTRATION_API_KEY'), createStore }))
+Deno.serve(createRegistrationHandler({ getApiKey: () => Deno.env.get('BOT_REGISTRATION_API_KEY'), createStore, generatePassword }))
