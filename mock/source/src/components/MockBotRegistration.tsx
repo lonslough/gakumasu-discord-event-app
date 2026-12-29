@@ -11,7 +11,7 @@ const preview = createBotRegistrationPreview({
 })
 
 export function MockBotRegistration({ onCreated }: { onCreated: () => void }) {
-  const [body, setBody] = useState(JSON.stringify({ userId: 'bot-participant', password: 'SamplePass8!' }, null, 2))
+  const [body, setBody] = useState(JSON.stringify({ userId: 'bot-participant' }, null, 2))
   const [authentication, setAuthentication] = useState<BotAuthentication>('valid')
   const [scenario, setScenario] = useState<BotScenario>('normal')
   const [response, setResponse] = useState<BotPreviewResponse | null>(null)
@@ -22,10 +22,10 @@ export function MockBotRegistration({ onCreated }: { onCreated: () => void }) {
   }
   return (
     <details className="card mock-bot-registration">
-      <summary>モック確認：Discord Bot登録API（v22）</summary>
+      <summary>モック確認：Discord Bot登録API（v23）</summary>
       <p>新しいAPIの契約確認用です。本番画面には追加しません。通信・永続化は行いません。実際のキーやパスワードを入力しないでください。</p>
       <p><code>POST /functions/v1/register-bot-user</code><br /><code>X-Registration-Key: &lt;Bot専用キー&gt;</code></p>
-      <p>一般ユーザーを1名ずつ登録。8〜64文字の半角英数字・記号・スペースで、大文字・小文字・数字が各1文字以上必要です。指定パスワードは応答に含めません。</p>
+      <p>ユーザーIDだけを送って一般ユーザーを1名登録します。既存と同じ12文字のパスワードを自動生成し、成功時の応答に含めます。英大文字・英小文字・数字を各1文字以上含みます。</p>
       <div className="mock-bot-options">
         <label>Botの認証（模擬）
           <select value={authentication} onChange={event => setAuthentication(event.target.value as BotAuthentication)}>
@@ -46,11 +46,12 @@ export function MockBotRegistration({ onCreated }: { onCreated: () => void }) {
         <button type="button" className="button secondary" onClick={() => { preview.resetLimit(); setResponse(null) }}>模擬の回数制限をリセット</button>
       </div>
       <p>認証済みリクエストは失敗も含め直近60秒に10回まで。11回目は429とRetry-Afterです。ID重複は409で、既存パスワードは変更しません。</p>
+      <p>passwordなど余分なフィールドを送ると400です。成功応答のパスワードは安全に受け取り、Botの通常ログや公開チャンネルへ出さないでください。再送時に既存パスワードは返しません。</p>
       {response && <div role="status" aria-live="polite">
         <h3>HTTP {response.status}</h3>
         {response.headers && <p>Retry-After: {response.headers['Retry-After']} 秒</p>}
         <pre>{JSON.stringify(response.body, null, 2)}</pre>
-        {response.status === 201 && <p>モックのユーザー一覧へ追加しました。実際のAuth登録・指定パスワードでのログインは本体実装後に検証します。</p>}
+        {response.status === 201 && <p>モックのユーザー一覧へ追加しました。ここで表示するパスワードはモック用です。実際のAuth登録・生成パスワードでのログインは本体実装後に検証します。</p>}
       </div>}
     </details>
   )
