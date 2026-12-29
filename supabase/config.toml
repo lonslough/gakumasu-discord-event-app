@@ -43,3 +43,7 @@ verify_jwt = true
 
 [functions.page-images-archive]
 verify_jwt = false
+
+# This server-to-server API validates X-Registration-Key before any DB access.
+[functions.register-bot-user]
+verify_jwt = false

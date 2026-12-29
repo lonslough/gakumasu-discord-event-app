@@ -101,3 +101,39 @@ get_event_character_usage(p_event_id uuid)はauthenticatedのみ実行可、内�
 入力に他人のuser_idや任意の分類は指定できません。返却はstatus/scoreのみで名前・ID・画像・管理者メモを含めず、既存の全件取得RLSや公開ランキング認可は緩和しません。旧get_my_rank_neighborは互換用に維持。
 
 get_event_settings、list_my_submission_history、list_public_ranking_eventsへaward_rank_limitを追加。公開候補は8フィールド、公開ランキング行は従来の6フィールドを維持。nullを0等へ変換しません。[追加SQL](../supabase/migrations/20261215010000_add_award_rank_limits.sql) / [DBテスト](../supabase/tests/award_rank_limits.sql)。32項目と既存187項目、実HTTP28項目成功。本番未適用、実ブラウザー保留。[検証記録](verification.md)。
+
+## Discord Bot専用ユーザー登録API（v23、2026-12-29）
+既存の管理者用create-user/reset-user-passwordと別に、`register-bot-user`を追加しました。Bot専用キーだけで一般ユーザーを1名作成し、管理者の一覧取得・既存パスワード変更・管理者作成は許可しません。
+
+```http
+POST https://<PROJECT_REF>.supabase.co/functions/v1/register-bot-user
+Content-Type: application/json
+X-Registration-Key: <BOT_REGISTRATION_API_KEY>
+
+{"userId":"bot-participant"}
+```
+
+キーはサーバー側の`BOT_REGISTRATION_API_KEY`（32〜256文字の空白なし半角印字可能文字）と照合します。設定なし/不正な設定は503、キーなし/不一致は401。BotへSupabase service_roleや管理者のログイン情報を渡しません。キーはボディ・URLに載せず、HTTPSヘッダーで送ります。このFunctionだけ`verify_jwt=false`で専用キーを検証し、既存FunctionのJWT検証は維持します。ブラウザー向けCORSは提供しません。
+
+入力はuserIdだけの単一オブジェクト。IDは既存同様trim・小文字化、3〜32文字の半角英数字`._-`。passwordやrole等の余分なフィールドは400 invalid_requestで拒否します。パスワードはサーバーで既存create-userと同じgeneratePasswordを使用し、12文字の英大文字・英小文字・数字で各1文字以上を含む値を生成します。Authへ登録した同じ値を201の成功応答だけに含め、プロフィール・ログには保存しません。
+
+| HTTP | JSON（固定コード） | 意味 |
+| --- | --- | --- |
+| 201 | `{"status":"created","userId":"bot-participant","password":"<生成した12文字>"}` | 一般ユーザー作成。生成パスワードを返す。内部UUIDは返さない |
+| 400 | `{"error":"invalid_request"}` / invalid_user_id | JSON形式・フィールド・入力の不正。旧password指定形式も拒否 |
+| 401 | `{"error":"unauthorized"}` | Botキーなし/不一致 |
+| 409 | `{"error":"already_exists"}` | 登録済み、または同一IDの登録が処理中。既存情報は変更しない |
+| 429 | `{"error":"rate_limited"}` | 直近60秒10回超過、Retry-Afterヘッダーで再試行までの整数秒 |
+| 503 | not_configured / temporarily_unavailable | キー/接続設定不足、または回数判定基盤の失敗。ユーザーは作らない |
+| 500 | `{"error":"create_failed"}` | 作成失敗。内部詳細や入力を返さない |
+| 405 | method_not_allowed | POST以外（OPTIONSを含む）、Allow: POST |
+| 413 | payload_too_large | ボディ4KiB超過。Content-Lengthなしもストリームで制限 |
+| 415 | unsupported_media_type | Content-Typeがapplication/json以外 |
+
+認証済みPOSTは入力不正・重複・作成失敗もAPIキー単位の直近60秒10回に計上します。DB上で同一キーの判定を直列化するため複数インスタンス/並列でも上限は共通。無効キーはこの登録枠を消費しません。429自体は枠を追加せず、Retry-After経過後に再試行します。
+
+同一IDはサーバー専用の5分リースで登録処理を排他制御。取得後にprofilesの存在を再確認し、Auth側の一意制約も確認します。リースは処理終了時に所有者だけが解放、異常終了時は期限後に回復。Auth作成後のプロフィール失敗は今回作成したAuthだけを削除。削除失敗は固定コードregistration_cleanup_failedとサーバー生成requestIdを記録します。すべての応答はCache-Control:no-store。
+
+[実装](../supabase/functions/register-bot-user/index.ts) / [ハンドラー](../supabase/functions/register-bot-user/handler.ts) / [DB](../supabase/migrations/20261229000000_bot_registration_limit.sql) / [運用・Botからの呼出し例](operations.md#discord-bot登録apiの運用)。
+
+生成は存在確認・予約取得後、Auth作成前に1回だけ行います。生成失敗は500でユーザーを作らず予約を解放。重複/失敗の応答にパスワードは含みません。成功応答を紛失しても同じIDの再送は409となり、元のパスワードを取得したり変更したりはしません。

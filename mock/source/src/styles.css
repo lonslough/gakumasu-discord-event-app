@@ -2020,6 +2020,13 @@ html .login-page .login-panel {
 .entry-award-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .entry-award-line h2 { margin: 0; flex: 0 0 auto; }
 .entry-award-provisional { font-size: 0.7em; font-weight: 400; }
+.mock-bot-registration { margin-top: 24px; }
+.mock-bot-registration summary { cursor: pointer; font-weight: 700; }
+.mock-bot-registration p { line-height: 1.7; }
+.mock-bot-registration code, .mock-bot-registration pre { overflow-wrap: anywhere; white-space: pre-wrap; }
+.mock-bot-registration textarea { font-family: monospace; }
+.mock-bot-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+.mock-bot-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .entry-award-line > div { min-width: 0; text-align: right; }
 .award-rank-setting { display: grid; gap: 8px; margin-top: 24px; }
 .award-rank-input { display: flex; align-items: center; gap: 10px; }
