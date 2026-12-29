@@ -142,3 +142,7 @@ get_event_character_usageはadminの認証を内部確認して名簿ID別件数
 
 ## 入賞ラインの人数不足時の得点（2026-12-19、v21承認後）
 [追加migration](../supabase/migrations/20261219000000_award_line_fallback_score.sql)でget_my_award_lineだけを置換。集計対象は確認済み・得点非nullの同じ分類、本人回答/期間/認証条件は従来どおりです。得点降順・更新日時昇順の順位がN以下の最後の行を返すことで、N件以上ならN位、1〜N-1件なら最下位、0件ならempty/nullになります。テーブル・RLS・Storage・他のランキングRPCは変更しません。本番への適用は未実施。
+
+## Bot登録の内部制御（2026-12-29、v22）
+[新migration](../supabase/migrations/20261229000000_bot_registration_limit.sql)でbot_registration_privateスキーマにbot_registration_limits（key_id PK、attempts timestamptz配列、updated_at）とreservations（user_id PK、owner UUID、expires_at）を追加。いずれもRLS有効、PUBLIC/anon/authenticated/service_roleに直接操作権限なし。専用SECURITY DEFINER関数（search_path空）consume_bot_registration_limit、reserve_bot_registration、release_bot_registrationだけをservice_roleへ許可。一般・管理者のユーザーJWTから実行不可。
+同一キーの行ロックと直近60秒時刻の絞込みで最大10回。拒否は時刻を増やさず残り秒数を返し、古いキーはSKIP LOCKEDで掃除。同一user_idは5分の所有者付きリースを取得・解放し、Auth/プロフィールHTTP間の同一ID競合を抑止。実キー・パスワードは保存しません。profilesと既存Auth/StorageのRLSは変更せず、新規プロフィールは一般ユーザー固定です。[API](api.md) / [専用DBテスト](../supabase/tests/bot_registration_limit.sql)。

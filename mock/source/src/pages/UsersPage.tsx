@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Modal } from '../components/Modal'
+import { MockBotRegistration } from '../components/MockBotRegistration'
 import { supabase } from '../lib/supabase'
 import { normalizeUserId, validateUserId } from '../lib/validation'
 import type { UserSummary } from '../types'
@@ -186,6 +187,7 @@ URL：https://lonslough.github.io/gakumasu-server-event-app`
           )}
         </section>
       </div>
+      <MockBotRegistration onCreated={() => void load()} />
       {credential && (
         <Modal
           title="ログイン情報を発行しました"
