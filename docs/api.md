@@ -92,9 +92,11 @@ get_event_character_usage(p_event_id uuid)はauthenticatedのみ実行可、内�
 本体/DB/API検査済み、ブラウザー実描画・手動回帰は保留。[SQL](../supabase/migrations/20261214000000_add_character_selection_modes.sql) / [検証記録](verification.md)。
 
 ## 入賞ラインの限定取得（2026-12-15）
-`get_my_award_line(p_event_id uuid)` → `{status, score}`。status=score/guaranteed/hidden/closed、score時だけ確認済み得点（0含む）、それ以外null。authenticatedのみ実行可能、SECURITY DEFINER、search_path空、auth.uidなしは42501。対象不存在/null/非active/期間外はclosed。既存の開始以上・終了以下の判定を使用。
 
-本人の保存済み回答なし、N未設定、設定外分類はhidden。本人レビューが未確認/無効/得点なしでも拒否しません。同じ開催回・応募部門（pairなら同じキャラ、freeなら合同）で、設定内のverified/得点ありを得点降順・更新日時昇順に並べ、N番目の得点だけ返します。上位10名制限はなく100位まで可能。人数不足はguaranteed。公開フラグには依存しません。
+2026-12-19 v21承認後に[人数不足時の得点取得](../supabase/migrations/20261219000000_award_line_fallback_score.sql)を追加。以下は更新後の仕様です。
+`get_my_award_line(p_event_id uuid)` → `{status, score}`。status=score/empty/hidden/closed、score時だけ確認済み得点（0含む）、それ以外null。authenticatedのみ実行可能、SECURITY DEFINER、search_path空、auth.uidなしは42501。対象不存在/null/非active/期間外はclosed。既存の開始以上・終了以下の判定を使用。
+
+本人の保存済み回答なし、N未設定、設定外分類はhidden。本人レビューが未確認/無効/得点なしでも拒否しません。同じ開催回・応募部門（pairなら同じキャラ、freeなら合同）で、設定内のverified/得点ありを得点降順・更新日時昇順に並べ、N番目の得点を返します。上位10名制限はなく100位まで可能。人数がN未満なら最下位の確認済み得点をscoreで返します。確認済み得点が0件のみempty/null。本人の入賞内外では分岐しません。公開フラグには依存しません。
 
 入力に他人のuser_idや任意の分類は指定できません。返却はstatus/scoreのみで名前・ID・画像・管理者メモを含めず、既存の全件取得RLSや公開ランキング認可は緩和しません。旧get_my_rank_neighborは互換用に維持。
 

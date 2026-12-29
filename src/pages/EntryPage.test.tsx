@@ -124,7 +124,8 @@ describe('回答入力の入賞ライン', () => {
     const card = score.closest('section')!
     expect(card.previousElementSibling).toHaveClass('notice')
     expect(card.nextElementSibling?.tagName).toBe('FORM')
-    expect(card).toHaveTextContent('入賞ライン')
+    expect(card).toHaveTextContent('入賞ライン（暫定）')
+    expect(card.querySelector('h2 small')).toHaveTextContent('（暫定）')
     expect(mocks.rpc).toHaveBeenCalledWith('get_my_award_line', { p_event_id: 'current' })
     fireEvent.click(screen.getByRole('radio', { name: /雨夜 燕/ }))
     expect(screen.getByText('28,000')).toBeInTheDocument()
@@ -132,7 +133,7 @@ describe('回答入力の入賞ライン', () => {
   })
 
   it.each([
-    ['guaranteed', null, '入賞確定'], ['score', 0, '0'],
+    ['empty', null, '-'], ['score', 0, '0'],
   ])('%s / %sを表示', async (status, score, label) => {
     mocks.rpc.mockImplementation(name => Promise.resolve({ data: name === 'get_event_settings' ? settings : { status, score }, error: null }))
     show()
@@ -234,7 +235,7 @@ describe('回答入力の入賞ライン', () => {
     await waitFor(()=>expect(mocks.saveEntry).toHaveBeenCalledWith(expect.objectContaining({values:expect.objectContaining({category:unspecifiedCharacterId})})))
   })
   it('全員対象で既存キャラ回答を再送信すると指定なしで保存する', async () => {
-    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:characterRoster}:{status:'guaranteed',score:null},error:null}))
+    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:characterRoster}:{status:'empty',score:null},error:null}))
     show();fireEvent.click(await screen.findByRole('button',{name:'回答を上書きする'}))
     fireEvent.click(await screen.findByRole('button',{name:'確認'}))
     await waitFor(()=>expect(mocks.saveEntry).toHaveBeenCalledWith(expect.objectContaining({values:expect.objectContaining({category:unspecifiedCharacterId})})))
@@ -250,7 +251,7 @@ describe('回答入力の入賞ライン', () => {
   it('確認後に全員対象から限定へ変わった場合は未指定で保存しない', async () => {
     let loads=0
     mocks.maybeSingle.mockResolvedValue({data:{...submission,category:unspecifiedCharacterId},error:null})
-    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:++loads===1?characterRoster:characterRoster.slice(1)}:{status:'guaranteed',score:null},error:null}))
+    mocks.rpc.mockImplementation(name=>Promise.resolve({data:name==='get_event_settings'?{...settings,character_selection_mode:'free',character_options:++loads===1?characterRoster:characterRoster.slice(1)}:{status:'empty',score:null},error:null}))
     show();fireEvent.click(await screen.findByRole('button',{name:'回答を上書きする'}))
     fireEvent.click(await screen.findByRole('button',{name:'確認'}))
     expect(await screen.findByText('回答の保存に失敗しました。入力内容は維持されています。')).toBeInTheDocument()
