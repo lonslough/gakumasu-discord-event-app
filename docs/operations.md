@@ -195,3 +195,5 @@ def register_user(user_id: str, password: str):
 Botはキーや登録用パスワードをメッセージ履歴・公開チャンネル・通常ログに記録しないよう実装してください。Bot自身のコマンド権限・入力経路・秘密情報の取扱いはBot側の責務です。このリポジトリにBotの実装や本番設定変更は含めません。
 
 回数テーブルはキー識別用のSHA-256値と最大10個の試行時刻のみ保存。期限切れ時刻を削除し、使用時に1日以上古い交換済みキーの行を掃除します。同一IDの処理中予約はuser_id/所有者UUID/5分期限だけを保持し、パスワードや実キーを格納しません。処理終了時に所有者確認で削除、異常終了時の期限切れ予約は次の登録時に回収します。registration_cleanup_failedはAuthの削除失敗、registration_reservation_release_failedは予約解放失敗。ログのrequestIdとAuth/DB運用状況を照合し、アカウントを無条件に削除しないでください。
+
+Supabase validateジョブはNode22セットアップ後にnpm ciを実行します。register-bot-userのnode:cryptoの型検査で、package.jsonに宣言済みの@types/nodeをDeno2.4.5が解決するために必要です。ローカルのnode_modulesが存在するだけでは、クリーンなCIでの成功確認になりません。

@@ -225,3 +225,5 @@ Node22.14で全261テスト（新ハンドラー56を含む）・lint/build成�
 実HTTPは実Supabase Auth/PostgRESTを接続先とし、Deno2.4.5とSupabase Edge Runtime v1.74.2のそれぞれで新API27項目成功。指定パスワード（空白を保持）でログイン、重複後の旧パスワード維持、権限付与拒否、同時16呼出しで10受付/6件429、期限経過、同一ID同時登録201+409を確認。既存create-user/reset-user-passwordの9項目も成功。試験ユーザーと一時DBオブジェクト、試験コンテナ、試験キーのファイルを除去し、既存データ/既存Supabaseサービスを保持。本番キー設定・DB適用・デプロイは未実施。
 最初に見つかった同一ID競合の500は、所有者付き5分リースと存在再確認で新API間を直列化して解消。予約/解除のDB権限・所有者・期限回復をテスト。Deno実行時依存が旧lockに不足していたため固定済みSDKの依存を追記。Docker内CLIのfunctions serveはパス変換でentrypoint起動不能だったため、Edge Runtimeを直接起動してHTTP検証。ローカルSupabaseゲートウェイからの経路は未検証です。
 ブラウザー操作はモック時点でNode18.18.0/必要22.22.0以上の不足により実行不能。PC/スマホ・テーマ別描画・全画面手動回帰を検証済みとは扱いません。ブラウザーツールのランタイム復旧後に再開する検証保留です。
+
+2026-12-29 CI追記: node_modulesを空のマウントで隠したDeno2.4.5の全5Function型検査で、GitHub Actionsと同じ@types/node欠落を再現。Supabase validateジョブのNode22セットアップ後へnpm ciを追加。プロジェクト内の隔離コピーへpackage.json/package-lock.json/deno.lock/Functionソースだけをコピーし、空の状態からnpm ci→deno check --frozen（全5Function）を実行して成功。既存ローカルnode_modulesを使った前回検証とは区別する。API/DB/画面の実装変更なし、GitHub上での再実行は未確認。

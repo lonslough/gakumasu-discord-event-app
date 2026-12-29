@@ -36,6 +36,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install Node dependencies for Edge Function type checking
+        run: npm ci
+
       - name: Test deployment database connection setup
         run: node --test .github/tests/supabase-db-connection.test.mjs
 
