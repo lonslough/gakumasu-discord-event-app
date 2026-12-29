@@ -217,3 +217,13 @@ Chromeの対象ウィンドウ選択は「Computer Use was not approved to use G
 Node22.14 DockerでUI全205件（23ファイル）・lint・build成功。既存の大きなchunk警告あり。ローカルPostgreSQL15で新関数を各テストのトランザクション内に適用し、8ファイル全308項目成功（入賞ライン36、キャラ32、部門46、旧直前順位25、開催11、公開38、履歴35、画像85）。各回rollbackし、既存ローカルデータと関数・migration履歴を保持。本番への適用・デプロイ未実施。
 最初の追加DBテスト2件は、既存シナリオで本人回答の再送信に伴いレビューが未確認に戻る点を期待値へ反映して解消。部門テストの日本語6件はPowerShellのパイプ文字コードをUTF-8に明示して全件成功。
 全6画面と所属モーダル、旧/admin/rules・未定義URLをRoutes.tsxと各画面ソースで再照合。自動テストにはログイン・認証/ロール遷移・履歴・管理画面を含みます。実ブラウザーはin-app browserで接続ホスト利用不可のため、PC/スマホ描画・手動操作・全画面回帰を検証済みとは扱いません。再開にはブラウザー接続ホストの復旧が必要です。
+
+## 2026-12-29 v22承認後：Discord Bot専用登録API
+既存の管理登録・再発行とは別のregister-bot-userを追加。専用キーで一般ユーザーを1名作成、指定パスワード（ASCII8〜64文字・大小英字数字必須）、毎分10回、重複409。レスポンス・ログにキー/パスワードを含めません。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用) / [DB](data-model.md)。
+全6画面、所属モーダル、旧/admin/rules転送と未定義URLをRoutes.tsx/画面ソースと再照合。新本番UI・ルートなし。ユーザー登録一覧とログインは従来のAuth/profilesを使用。既存登録/再発行の実HTTP9項目と既存認証/画面自動テストで互換性を確認。
+Node22.14で全261テスト（新ハンドラー56を含む）・lint/build成功。DB9ファイル344項目成功。Deno2.4.5全5Functionの凍結ロック型検査、Supabase CLIのDB lint、CI接続設定22テスト成功。モックビルド・契約60項目成功。本番ビルドの大きなchunk警告は既存です。
+実HTTPは実Supabase Auth/PostgRESTを接続先とし、Deno2.4.5とSupabase Edge Runtime v1.74.2のそれぞれで新API27項目成功。指定パスワード（空白を保持）でログイン、重複後の旧パスワード維持、権限付与拒否、同時16呼出しで10受付/6件429、期限経過、同一ID同時登録201+409を確認。既存create-user/reset-user-passwordの9項目も成功。試験ユーザーと一時DBオブジェクト、試験コンテナ、試験キーのファイルを除去し、既存データ/既存Supabaseサービスを保持。本番キー設定・DB適用・デプロイは未実施。
+最初に見つかった同一ID競合の500は、所有者付き5分リースと存在再確認で新API間を直列化して解消。予約/解除のDB権限・所有者・期限回復をテスト。Deno実行時依存が旧lockに不足していたため固定済みSDKの依存を追記。Docker内CLIのfunctions serveはパス変換でentrypoint起動不能だったため、Edge Runtimeを直接起動してHTTP検証。ローカルSupabaseゲートウェイからの経路は未検証です。
+ブラウザー操作はモック時点でNode18.18.0/必要22.22.0以上の不足により実行不能。PC/スマホ・テーマ別描画・全画面手動回帰を検証済みとは扱いません。ブラウザーツールのランタイム復旧後に再開する検証保留です。
+
+2026-12-29 CI追記: node_modulesを空のマウントで隠したDeno2.4.5の全5Function型検査で、GitHub Actionsと同じ@types/node欠落を再現。Supabase validateジョブのNode22セットアップ後へnpm ciを追加。プロジェクト内の隔離コピーへpackage.json/package-lock.json/deno.lock/Functionソースだけをコピーし、空の状態からnpm ci→deno check --frozen（全5Function）を実行して成功。既存ローカルnode_modulesを使った前回検証とは区別する。API/DB/画面の実装変更なし、GitHub上での再実行は未確認。

@@ -107,3 +107,6 @@ styles.cssに日本語フォント、ライト／ダーク配色、共通カー�
 ## 表彰設定の共通データ（2026-12-15）
 event_editions.award_rank_limitを管理者だけが保存。get_event_settings・本人履歴・公開ランキング候補はN/nullを返します。履歴はN以内を順位/それ以外ランク外、nullなら実順位。ランキング強調はN??3、表示上限10名は維持。get_my_award_lineはauthenticatedかつauth.uid本人分類だけを集計し、他人の名前・画像・ID・メモを新たに返しません。RLS/Storageは緩和していません。
 全6画面・所属モーダル・旧/admin/rules転送・未定義URLをRoutes.tsxと照合し、ルート変更なし。ログインとユーザー管理、画像処理の変更なし。自動検証と実ブラウザー保留は[検証記録](verification.md)に区別して記録。
+
+## Botからの一般ユーザー登録（2026-12-29）
+新しいregister-bot-userはDiscord Bot専用キーで一般ユーザーを作成するサーバー間APIです。既存の管理者JWTによる登録・再発行とは別の認証境界で、ユーザーJWT/管理者JWTでは新APIを呼べません。Auth/プロフィールは既存ログイン・一覧と共通。新APIは既存アカウントのパスワード更新や権限昇格を行いません。本番の新しい画面・ルートは追加せず、モックのAPI確認パネルは本番へ含めません。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用)。
