@@ -6,7 +6,7 @@ export const setMockSettingsScenario = (value: string) => { settingsScenario = v
 import { characterRoster, allCharactersIncluded, unspecifiedCharacterId, isCharacterRankEligible } from './characters'
 import { cacheLocalPageImagesFromStorage } from './localPageImages'
 import { rankedByCategoryAndDivision } from './ranking'
-export type MockEntryScenario = 'normal' | 'score' | 'zero' | 'hundred' | 'shortage' | 'pending' | 'invalid' | 'no-score' | 'loading' | 'error' | 'before' | 'after'
+export type MockEntryScenario = 'normal' | 'score' | 'zero' | 'hundred' | 'shortage' | 'empty' | 'pending' | 'invalid' | 'no-score' | 'loading' | 'error' | 'before' | 'after'
 let entryScenario: MockEntryScenario = 'normal'
 export const getMockEntryScenario = () => entryScenario
 export function setMockEntryScenario(value: MockEntryScenario) { entryScenario = value }
@@ -150,14 +150,15 @@ function myAwardLine(eventId) {
  if (event.award_rank_limit === null || !mine || !isCharacterRankEligible(event.character_selection_mode, event.character_options, mine.category)) return ok({ status: 'hidden', score: null })
  if (entryScenario === 'loading') return new Promise(() => {})
  if (entryScenario === 'error') return { data: null, error: new Error('mock_award_line_failed') }
- if (entryScenario === 'shortage') return ok({ status: 'guaranteed', score: null })
+ if (entryScenario === 'shortage') return ok({ status: 'score', score: 25300 })
+ if (entryScenario === 'empty') return ok({ status: 'empty', score: null })
  if (entryScenario === 'zero') return ok({ status: 'score', score: 0 })
  if (entryScenario === 'hundred') return ok({ status: 'score', score: 12000 })
  if (['score', 'pending', 'invalid', 'no-score'].includes(entryScenario)) return ok({ status: 'score', score: 25300 })
  const rows = submissions.filter(row => row.event_id === eventId).map(row => ({ ...row, review: reviews.find(review => review.submission_id === row.id) ?? null }))
  const ranking = rankedByCategoryAndDivision(rows.filter(row => isCharacterRankEligible(event.character_selection_mode, event.character_options, row.category)), event.character_selection_mode === 'free' ? null : mine.category, mine.entry_division)
- const line = ranking[event.award_rank_limit - 1]
- return line ? ok({ status: 'score', score: line.review.confirmed_score }) : ok({ status: 'guaranteed', score: null })
+ const line = ranking[Math.min(event.award_rank_limit, ranking.length) - 1]
+ return line ? ok({ status: 'score', score: line.review.confirmed_score }) : ok({ status: 'empty', score: null })
 }
 function query(table) {
  const filters=[]; let operation='select', values, single=false, ordering

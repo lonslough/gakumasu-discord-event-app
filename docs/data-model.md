@@ -139,3 +139,6 @@ get_event_character_usageはadminの認証を内部確認して名簿ID別件数
 
 ## 表彰対象順位（2026-12-15）
 [追加SQL](../supabase/migrations/20261215010000_add_award_rank_limits.sql)でaward_rank_limitを追加。既存回は3、nullは未設定。CHECKで1〜100に制限し、既存の管理者INSERT/UPDATE RLSを維持。submissionsやレビューを変更・再集計保存しません。Nは取得時の現在設定を使用し、参加履歴も更新後のNへ追従します。一般のUPDATEは0行、未認証のRPCは拒否をDB/実HTTPで確認。[API](api.md)。ローカル適用済み、本番未適用。
+
+## 入賞ラインの人数不足時の得点（2026-12-19、v21承認後）
+[追加migration](../supabase/migrations/20261219000000_award_line_fallback_score.sql)でget_my_award_lineだけを置換。集計対象は確認済み・得点非nullの同じ分類、本人回答/期間/認証条件は従来どおりです。得点降順・更新日時昇順の順位がN以下の最後の行を返すことで、N件以上ならN位、1〜N-1件なら最下位、0件ならempty/nullになります。テーブル・RLS・Storage・他のランキングRPCは変更しません。本番への適用は未実施。
