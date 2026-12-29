@@ -47,3 +47,7 @@ verify_jwt = false
 # This server-to-server API validates X-Registration-Key before any DB access.
 [functions.register-bot-user]
 verify_jwt = false
+
+# Shares the registration key; validates it in the handler before DB access.
+[functions.reset-bot-user-password]
+verify_jwt = false

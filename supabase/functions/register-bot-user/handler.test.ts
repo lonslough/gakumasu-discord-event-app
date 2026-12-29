@@ -29,18 +29,35 @@ beforeEach(() => {
   handle = createRegistrationHandler({ getApiKey: () => configured, createStore: factory, generatePassword, log })
 })
 
-function request(body: unknown = { userId: '  New-User  ' }, headers: Record<string, string> = {}, method = 'POST') {
+function request(body: unknown = { userName: '  New-User  ' }, headers: Record<string, string> = {}, method = 'POST') {
   return new Request('https://local.test/register-bot-user', {
     method, headers: { 'Content-Type': 'application/json', 'X-Registration-Key': key, ...headers },
-    ...(method === 'GET' || method === 'OPTIONS' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+    ...(method === 'GET' || method === 'OPTIONS' ? {} : { body: typeof body === 'string' ? body : JSON.stringify({ userId: '123456789012345678', ...body as Record<string, unknown> }) }),
   })
 }
 
 describe('register-bot-user handler', () => {
-  it('accepts ID only and returns the same generated password registered with Auth', async () => {
+  it('rejects the old ID-only request', async () => {
+    expect((await handle(request({ userId: '123456789012345678' }))).status).toBe(400)
+    expect(store.createAuth).not.toHaveBeenCalled()
+  })
+  it.each([null, 123, '', 'abc', ' 123 ', '-123', '12.3'])('rejects invalid Discord ID %s', async userId => {
+    const response = await handle(request({ userId, userName: 'valid-name' }))
+    expect(await response.json()).toEqual({ error: 'invalid_user_id' })
+    expect(response.status).toBe(400)
+    expect(store.createAuth).not.toHaveBeenCalled()
+  })
+  it('echoes a Discord ID exactly without passing it to persistence', async () => {
+    const response = await handle(request({ userId: '000123', userName: 'login-name' }))
+    expect((await response.json()).userId).toBe('000123')
+    expect(store.createProfile).toHaveBeenCalledWith('new-auth-uuid', 'login-name')
+    expect(store.reserveUserId).toHaveBeenCalledWith('login-name')
+    expect(store.createAuth).toHaveBeenCalledWith('login-name', 'GeneratedAb2')
+  })
+  it('accepts Discord ID and userName and returns the same generated password registered with Auth', async () => {
     const response = await handle(request())
     expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({ status: 'created', userId: 'new-user', password: 'GeneratedAb2' })
+    expect(await response.json()).toEqual({ status: 'created', userId: '123456789012345678', userName: 'new-user', password: 'GeneratedAb2' })
     expect(generatePassword).toHaveBeenCalledOnce()
     expect(store.createAuth).toHaveBeenCalledWith('new-user', 'GeneratedAb2')
     expect(store.createProfile).toHaveBeenCalledWith('new-auth-uuid', 'new-user')
@@ -91,19 +108,19 @@ describe('register-bot-user handler', () => {
     expect(response.headers.get('Retry-After')).toBe('13')
     expect(store.profileExists).not.toHaveBeenCalled()
   })
-  it.each(['null', '[]', '{', '{}', '{"userId":"abc","password":"Aa123456","role":"admin"}'])('rejects malformed input %s', async body => {
+  it.each(['null', '[]', '{', '{}', '{"userName":"abc","password":"Aa123456","role":"admin"}'])('rejects malformed input %s', async body => {
     expect((await handle(request(body))).status).toBe(400)
     expect(store.consumeLimit).toHaveBeenCalledOnce()
     expect(store.createAuth).not.toHaveBeenCalled()
   })
-  it.each([null, 123, 'ab', 'a'.repeat(33), 'a b', 'あいう'])('rejects invalid user ID', async userId => {
-    const response = await handle(request({ userId }))
+  it.each([null, 123, 'ab', 'a'.repeat(33), 'a b', 'あいう'])('rejects invalid login userName', async userName => {
+    const response = await handle(request({ userName }))
     expect(response.status).toBe(400)
-    expect(await response.json()).toEqual({ error: 'invalid_user_id' })
+    expect(await response.json()).toEqual({ error: 'invalid_user_name' })
     expect(store.createAuth).not.toHaveBeenCalled()
   })
   it.each([null, 123, '', 'Aa123456'])('rejects a supplied password field without generation or mutation', async password => {
-    const response = await handle(request({ userId: 'example', password }))
+    const response = await handle(request({ userName: 'example', password }))
     expect(response.status).toBe(400)
     expect(await response.json()).toEqual({ error: 'invalid_request' })
     expect(store.profileExists).not.toHaveBeenCalled()
@@ -111,8 +128,8 @@ describe('register-bot-user handler', () => {
   })
   it('generates separately for each new registration', async () => {
     generatePassword.mockReturnValueOnce('FirstPass2Ab').mockReturnValueOnce('NextPass3Abc')
-    const first = await handle(request({ userId: 'first-user' }))
-    const second = await handle(request({ userId: 'second-user' }))
+    const first = await handle(request({ userName: 'first-user' }))
+    const second = await handle(request({ userName: 'second-user' }))
     expect((await first.json()).password).toBe('FirstPass2Ab')
     expect((await second.json()).password).toBe('NextPass3Abc')
     expect(store.createAuth).toHaveBeenNthCalledWith(1, 'first-user', 'FirstPass2Ab')
