@@ -75,12 +75,15 @@ jobs:
       - name: Test bot registration rate limit and access
         run: supabase test db supabase/tests/bot_registration_limit.sql
 
+      - name: Test independent bot password reset rate limit and access
+        run: supabase test db supabase/tests/bot_password_reset_limit.sql
+
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.4.5
 
       - name: Type-check Edge Functions
-        run: deno check --frozen supabase/functions/create-user/index.ts supabase/functions/reset-user-password/index.ts supabase/functions/activate-event/index.ts supabase/functions/page-images-archive/index.ts supabase/functions/register-bot-user/index.ts
+        run: deno check --frozen supabase/functions/create-user/index.ts supabase/functions/reset-user-password/index.ts supabase/functions/activate-event/index.ts supabase/functions/page-images-archive/index.ts supabase/functions/register-bot-user/index.ts supabase/functions/reset-bot-user-password/index.ts
 
       - name: Stop local database
         if: always()

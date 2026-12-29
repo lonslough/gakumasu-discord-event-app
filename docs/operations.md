@@ -97,7 +97,7 @@ FunctionとActions Secretに同一のPAGE_DEPLOY_SECRETを設定し、Actions Va
 | Workflow | 起動条件 | 処理 |
 | --- | --- | --- |
 | deploy.yml | main push、develop向けPR、手動 | 非PRかつPAGE_IMAGES_ENDPOINT設定ありならactive画像ZIPを取得してpublicへ展開。Node22、本番とmock/sourceのnpm ci、mock再ビルド、lint/test/build（dist/mockへ実行ファイルを同梱）。非PRだけPages配信 |
-| supabase-deploy.yml | develop向け全PR、main pushの対象ファイル変更、手動 | Node22で接続設定テスト、DB起動、migration適用、DB lint・権限テスト、Deno2.4.5で5Function型検査。非PRだけproductionへIPv4 Session poolerでDB push後Function一括deploy |
+| supabase-deploy.yml | develop向け全PR、main pushの対象ファイル変更、手動 | Node22で接続設定テスト、DB起動、migration適用、DB lint・権限テスト、Deno2.4.5で6Function型検査。非PRだけproductionへIPv4 Session poolerでDB push後Function一括deploy |
 | auto-merge.yml | 両検証Workflowの完了、develop向けPRのready_for_review | develop向け非ドラフトPRについて、最新コミット・現在のbaseに対応する両Workflowの最新実行が成功した場合だけマージ |
 
 Supabaseのmain push対象パスはsupabase/**、deno.lock、同Workflow自身、接続設定スクリプトとそのテスト。develop向けPRでは両検証を必ず実行し、未開始・実行中・失敗・キャンセル・スキップは自動マージの成功条件を満たしません。マージAPIには検証済みのhead SHAを指定し、確認後に新しいコミットが追加された場合はマージを拒否します。権限のある自動マージWorkflowではPRコードをcheckout・実行しません。workflow_runの起動にはauto-merge.ymlがデフォルトブランチに存在する必要があります。
@@ -156,13 +156,17 @@ Supabase Workflowへ[award_rank_limits.sql](../supabase/tests/award_rank_limits.
 
 ## Discord Bot登録APIの運用
 
-`BOT_REGISTRATION_API_KEY`を新FunctionとDiscord Botのサーバー側環境変数へ同じ値で設定します。32バイト以上の暗号学的乱数をbase64等の空白なし文字列にした専用キーを使用し、Discord Botトークン、管理者パスワード、Supabase service_roleキーは流用しません。キーは32〜256文字の空白なし半角印字可能文字で検証します。
+v24は登録と再生成の両Functionが同じ`BOT_REGISTRATION_API_KEY`を使用します。32バイト以上の暗号学的乱数をbase64等にした専用キーをBotとFunctionのサーバー側へ設定します。設定値は32〜256文字の空白なし半角印字可能文字。Discord Botトークン・管理者パスワード・Supabase service_roleは流用しません。キーは公開ディレクトリ・フロント・ログへ置きません。
 
-キーを含む環境ファイルはGit/公開ディレクトリに置かず、運用環境の秘密情報管理を使用してください。Supabase CLIでは`supabase secrets set --env-file <非公開の環境ファイル>`で設定できます。Botにも同じキーと`BOT_REGISTRATION_URL=https://<PROJECT_REF>.supabase.co/functions/v1/register-bot-user`を設定します。キー交換は両方の環境変数を交換しBotを再起動。交換後の旧キーは即時に無効です。Function側キーの削除で新APIを停止できます（503）。既存の管理登録・再発行は引き続き利用できます。
+Supabaseは`supabase secrets set --env-file <非公開の環境ファイル>`、Botは同じキーと登録/再生成のHTTPSエンドポイントを設定します。キー交換は両FunctionとBotを同時に更新、旧キーは即時無効。キー削除で両APIを503で停止できます。管理者用の既存登録・再発行は別のJWT認証を維持します。
 
-新migrationとregister-bot-userを通常のDB/Function配信順で適用します。CIの型検査は5Function、専用DBテストはbot_registration_limit.sqlです。Functionの一括deploy対象に含まれます。キー未設定の状態で配信しても登録を許可しません。この変更で本番へのキー設定・デプロイを実施したわけではありません。
+### 適用順と互換性
+未適用なら20261229000000_bot_registration_limit.sql、その後[20261229010000_bot_password_reset_limit.sql](../supabase/migrations/20261229010000_bot_password_reset_limit.sql)を通常のmigration経路で適用し、register-bot-user/reset-bot-user-passwordと共有モジュール・configを配信します。登録はuserIdだけの旧形式を400にする互換性のない変更です。Bot側もuserId（Discord ID文字列）とuserName（ログインID）を送るよう更新する必要があります。既存ユーザーのログインIDは改名しません。
 
-Botからの最小呼出し例（Python標準ライブラリ。IDだけを送り、成功応答のpasswordを安全に取り扱う）：
+この開発作業では本番へ配信・キー設定・DB変更は行っていません。CIは全6FunctionのDeno型検査と登録/再生成の両DBテストを実行します。Node依存の型をDenoが解決するため、CIのnpm ciは引き続き必要です。
+
+### Botからの最小呼出し例
+Python標準ライブラリの例です。返却値を通常ログや公開チャンネルに出さず、Bot側で本人確認と送信先を管理してください。
 
 ```python
 import json
@@ -170,13 +174,12 @@ import os
 import urllib.error
 import urllib.request
 
-def register_user(user_id: str):
-    url = os.environ["BOT_REGISTRATION_URL"]
+def call_bot_api(url: str, user_id: str, user_name: str):
     if not url.startswith("https://"):
         raise ValueError("HTTPS endpoint required")
     request = urllib.request.Request(
         url,
-        data=json.dumps({"userId": user_id}).encode("utf-8"),
+        data=json.dumps({"userId": user_id, "userName": user_name}).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
             "X-Registration-Key": os.environ["BOT_REGISTRATION_API_KEY"],
@@ -190,12 +193,16 @@ def register_user(user_id: str):
         return response.code, json.load(response), response.headers.get("Retry-After")
 ```
 
-201で登録完了し、応答のuserId/passwordがログイン情報です。パスワードは既存と同じ方式で12文字をサーバー生成します。passwordをリクエストに含める旧形式は400です。409は登録済み/処理中なので既存情報を上書きせずBotで案内します。429はRetry-After以上待機し、400は入力を修正、401/503は運用設定を確認します。タイムアウトでは登録が完了している可能性があり、同じIDの再送は409になり得ます。パスワードを返すのは新規登録に成功した応答だけで、既存値の再取得・自動再発行はしません。
+登録URLは`https://<PROJECT_REF>.supabase.co/functions/v1/register-bot-user`、再生成URLは`https://<PROJECT_REF>.supabase.co/functions/v1/reset-bot-user-password`。登録201/再生成200の`userName`と`password`がログイン情報で、`userId`は返信用のDiscord IDです。サーバーはDiscord IDを保存・紐付け・本人照合しません。
 
-Botはキーや登録用パスワードをメッセージ履歴・公開チャンネル・通常ログに記録しないよう実装してください。Bot自身のコマンド権限・入力経路・秘密情報の取扱いはBot側の責務です。このリポジトリにBotの実装や本番設定変更は含めません。
+### 再送・回数制限・障害時
+各APIはキーごと直近60秒10回の独立枠。認証済みの失敗も計上し、429はRetry-After以上待機します。400は入力修正、401/503は設定または基盤確認、登録409は既存情報を上書きしません。再生成の404は未登録、403は管理者、409は対象処理中です。
 
-回数テーブルはキー識別用のSHA-256値と最大10個の試行時刻のみ保存。期限切れ時刻を削除し、使用時に1日以上古い交換済みキーの行を掃除します。同一IDの処理中予約はuser_id/所有者UUID/5分期限だけを保持し、パスワードや実キーを格納しません。処理終了時に所有者確認で削除、異常終了時の期限切れ予約は次の登録時に回収します。registration_cleanup_failedはAuthの削除失敗、registration_reservation_release_failedは予約解放失敗。ログのrequestIdとAuth/DB運用状況を照合し、アカウントを無条件に削除しないでください。
+応答紛失時も登録/更新は完了している可能性があります。登録の再送は409で元のpasswordは取得できません。再生成の再送成功は新しい値に変更し、直前の値を失効させます。追加signOutはありませんが、Auth自身のパスワード更新で既存セッションが失効する場合があります。[実測](verification.md)。
 
-Supabase validateジョブはNode22セットアップ後にnpm ciを実行します。register-bot-userのnode:cryptoの型検査で、package.jsonに宣言済みの@types/nodeをDeno2.4.5が解決するために必要です。ローカルのnode_modulesが存在するだけでは、クリーンなCIでの成功確認になりません。
+回数テーブルはキーのSHA-256識別子と最大10個の時刻だけを保持。登録と再生成は別テーブル/別RPC。予約のuser_idはログインID（userName）でDiscord IDではありません。5分の所有者付き期限で異常終了後回復、解放は所有者のみ。再生成ストアはバックエンド処理を合計60秒、解放を別の最大10秒に制限します。固定コードpassword_reset_reservation_release_failedは解放失敗、registration_cleanup_failedは今回作成Authの回収失敗です。ログは固定コードとrequestIdだけを記録し、入力・キー・生成値を出しません。
 
-ローカル自動テストでは.tmp配下の隔離コピーをVitestの対象から除外します。CI再現用の古いFunctionテストを現行テストへ混入させないためです。
+### ローカル検証
+既存環境で`supabase migration up --local`が履歴不整合を報告した場合、既存DBをreset/repairせず、別project_id・ポートの隔離環境へ全migrationを適用して検証できます。v24ではこの方式を使用し、元のローカルDBは変更していません。DBテストは各トランザクションでrollbackします。全388項目とDB lint、全290テスト・lint/build、全6Function型検査・接続設定22テスト・実Deno/Auth/DBのHTTP306項目を確認しました。
+
+実ブラウザーは接続ホスト利用不能。Supabase Edge Runtime v1.74.2は最小応答ハンドラーでもローカルの応答を取得できず、Edge/ゲートウェイ経由は検証保留です。DenoでのHTTP成功をEdge Runtimeでの成功と混同しません。[検証記録](verification.md)。

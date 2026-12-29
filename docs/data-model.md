@@ -146,3 +146,10 @@ get_event_character_usageはadminの認証を内部確認して名簿ID別件数
 ## Bot登録の内部制御（2026-12-29、v22）
 [新migration](../supabase/migrations/20261229000000_bot_registration_limit.sql)でbot_registration_privateスキーマにbot_registration_limits（key_id PK、attempts timestamptz配列、updated_at）とreservations（user_id PK、owner UUID、expires_at）を追加。いずれもRLS有効、PUBLIC/anon/authenticated/service_roleに直接操作権限なし。専用SECURITY DEFINER関数（search_path空）consume_bot_registration_limit、reserve_bot_registration、release_bot_registrationだけをservice_roleへ許可。一般・管理者のユーザーJWTから実行不可。
 同一キーの行ロックと直近60秒時刻の絞込みで最大10回。拒否は時刻を増やさず残り秒数を返し、古いキーはSKIP LOCKEDで掃除。同一user_idは5分の所有者付きリースを取得・解放し、Auth/プロフィールHTTP間の同一ID競合を抑止。実キー・パスワードは保存しません。profilesと既存Auth/StorageのRLSは変更せず、新規プロフィールは一般ユーザー固定です。[API](api.md) / [専用DBテスト](../supabase/tests/bot_registration_limit.sql)。
+
+## Bot再生成の独立回数制限（v24）
+[追加migration](../supabase/migrations/20261229010000_bot_password_reset_limit.sql)は同じprivateスキーマへbot_password_reset_limits（key_id PK、attempts、updated_at）とconsume_bot_password_reset_limit(text)を追加します。登録と同じキーでも行/テーブルが別で、各直近60秒10回を独立に判定。SECURITY DEFINER・search_path空、service_roleだけ実行可、テーブルはRLS有効・全クライアントに直接操作権限なし。既存migrationは改変しません。
+
+登録/再生成の予約には既存reservationsを共用。ここでuser_idは正規化したログインID（APIのuserName）です。Discord IDは新カラム・Authメタデータ・予約・ログに保存しません。profiles.user_idの意味と既存データ/回答/画像/ロール/RLSは維持。再生成は対象検索と予約後の再検索でrole=userと同じAuth UUIDを確認し、Authパスワードだけを更新します。
+
+[専用DBテスト](../supabase/tests/bot_password_reset_limit.sql)44項目と既存344項目が隔離した新規DBで成功、DB lint成功。本番未適用、元のローカルDBも変更していません。[API](api.md) / [検証](verification.md)。

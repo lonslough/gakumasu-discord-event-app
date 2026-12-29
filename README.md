@@ -108,6 +108,14 @@ GitHub PagesではアプリのルートURLの後ろに `/mock` を直接入力�
 
 参加履歴は上位N位まで順位、それ以下は「ランク外」。N未設定なら実順位を表示します。ランキングは上位N位まで強調し、未設定なら上位3名を強調。表示上限10名は維持します。[画面・API設計](docs/design-index.md)。追加migrationのローカル適用済み、本番未適用。実ブラウザーによる手動確認は保留です。
 
-## Discord Bot専用のユーザー登録API
-既存の管理者向け登録・再発行とは別に`POST /functions/v1/register-bot-user`を追加しました。Bot専用APIキーとIDだけを送り、一般ユーザーを1名登録できます。パスワードは既存と同じくサーバーで12文字を生成し、成功応答のstatus/userId/passwordで返します。毎分10回、重複IDは409でパスワードの変更・再返却はしません。リクエストにpasswordを含める旧形式は400です。
-本番利用には新migration/Functionの配信とBot専用キーの環境設定が必要です。[API仕様](docs/api.md) / [キー設定・失効と呼出し例](docs/operations.md#discord-bot登録apiの運用)。
+## Discord Bot専用の登録・パスワード再生成API
+共通のBot専用キーで、次のサーバー間APIを呼び出せます。
+
+- 登録：`POST /functions/v1/register-bot-user`
+- 再生成：`POST /functions/v1/reset-bot-user-password`（一般ユーザーのみ）
+
+両APIに`{"userId":"123456789012345678","userName":"event-user"}`を送ります。`userName`がアプリのログインIDです。`userId`はDiscord IDの文字列で、成功応答へそのまま返すだけで保存しません。成功時はstatus/userId/userName/passwordを返し、passwordは既存と同じ方式のランダム12文字です。
+
+キーは共通、回数制限は各API独立の直近60秒10回。userNameのない旧登録形式は400、重複登録は409、再生成対象なし404・管理者403・処理中競合409です。再生成の再送成功で直前のパスワードは失効します。既存ログインIDと本番画面は変更しません。
+
+本番利用には追加migration・Functionの配信とBot側の入力形式更新が必要です。本番への適用は行っていません。[API契約](docs/api.md) / [設定・呼出し例](docs/operations.md#discord-bot登録apiの運用) / [検証結果と保留事項](docs/verification.md)。

@@ -108,7 +108,11 @@ styles.cssに日本語フォント、ライト／ダーク配色、共通カー�
 event_editions.award_rank_limitを管理者だけが保存。get_event_settings・本人履歴・公開ランキング候補はN/nullを返します。履歴はN以内を順位/それ以外ランク外、nullなら実順位。ランキング強調はN??3、表示上限10名は維持。get_my_award_lineはauthenticatedかつauth.uid本人分類だけを集計し、他人の名前・画像・ID・メモを新たに返しません。RLS/Storageは緩和していません。
 全6画面・所属モーダル・旧/admin/rules転送・未定義URLをRoutes.tsxと照合し、ルート変更なし。ログインとユーザー管理、画像処理の変更なし。自動検証と実ブラウザー保留は[検証記録](verification.md)に区別して記録。
 
-## Botからの一般ユーザー登録（2026-12-29）
-新しいregister-bot-userはDiscord Bot専用キーで一般ユーザーを作成するサーバー間APIです。既存の管理者JWTによる登録・再発行とは別の認証境界で、ユーザーJWT/管理者JWTでは新APIを呼べません。Auth/プロフィールは既存ログイン・一覧と共通。新APIは既存アカウントのパスワード更新や権限昇格を行いません。本番の新しい画面・ルートは追加せず、モックのAPI確認パネルは本番へ含めません。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用)。
+## Botからの一般ユーザー登録・パスワード再生成（v24）
+register-bot-userとreset-bot-user-passwordは同じBot専用キーで認証するサーバー間APIです。既存の管理者JWTによる登録・再発行とは別の認証境界で、Botキーは既存管理APIの代替認証になりません。新APIは一般ユーザーだけを作成・再生成し、管理者の外部再生成は403です。
 
-2026-12-29 v23: Bot登録APIはuserIdのみを受け付け、既存generatePasswordで生成した12文字をAuthへ登録し、成功応答だけで返します。既存登録/再発行の方式は維持。失敗/重複にパスワードは返さず、ログ・プロフィールへ保存しません。画面・ルートの変更なし。
+両APIにuserId（Discord IDの数値文字列）とuserName（ログインID）を必須とします。userIdは成功応答へ返すだけで保存・紐付け・本人照合をしません。userNameを正規化しAuth内部メールとprofiles.user_idに対応させます。既存のログイン画面・ユーザー一覧・回答・履歴・権限境界は共通のまま、既存アカウントのログインIDは改名しません。
+
+各APIの直近60秒10回は独立。対象の処理中予約は既存の所有者付き5分リースを共用し、新API同士の競合を抑止します。再生成はAuthパスワードだけを更新し、新しい12文字を成功応答へ返します。追加のsignOutはありませんがAuth自身が既存セッションを失効させる場合があります。通常の再送は新しい値を生成します。
+
+本番6画面と全ルートをRoutes.tsx、各pageと所属モーダル、AuthContext、Headerから再照合し、追加・削除はありません。モックのAPI確認パネルは本番へ含めません。[API](api.md) / [DB](data-model.md) / [運用](operations.md#discord-bot登録apiの運用) / [検証と保留事項](verification.md)。

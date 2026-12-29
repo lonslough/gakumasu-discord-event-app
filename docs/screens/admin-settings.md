@@ -98,3 +98,7 @@ get_event_character_usageで実キャラごとの回答件数を管理者だけ�
 event_editions.award_rank_limitはnullable integer、既定3、1〜100 CHECK。一般ユーザーによる変更は既存RLSで拒否します。[追加migration](../../supabase/migrations/20261215010000_add_award_rank_limits.sql)。
 
 N未設定なら回答入力の入賞ラインは非表示、履歴は実際の順位、ランキングは上位3名を強調。N設定時は本人の分類のN位得点を受付中だけ表示し、履歴と強調も上位N位までを対象にします。ランキング公開とは独立。[回答入力](entry.md) / [参加履歴](history.md) / [ランキング](admin-responses.md)。自動/DB/API検証成功、PC/スマホと実保存の手動操作は保留。[検証記録](../verification.md)。
+
+## v24承認後の全画面照合
+開催回/応募部門/キャラ/表彰設定・画像調整/ルール等の所属モーダルと旧/admin/rules転送を再照合し、変更していません。Bot APIキーの管理画面は追加しません。
+本番の新ルート・導線はありません。自動の認証/主要遷移回帰は全290テストに含みます。PC/スマホ描画・実ブラウザー手動回帰は接続ホスト利用不能により保留。[共通認証](../architecture.md) / [API](../api.md) / [検証範囲](../verification.md)。
