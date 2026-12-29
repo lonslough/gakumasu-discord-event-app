@@ -85,3 +85,5 @@ main由来の独立した画面確認用mockは [mock/README.md](../mock/README.
 2026-12-29 v22承認後: Discord Bot専用の登録APIを追加。新本番UI/ルートはなく全6画面と所属モーダル、旧/admin/rules/未定義URLの対応を再照合。既存ログイン/登録/再発行/設定/回答/履歴/ランキングは維持。全261テスト・DB344項目・新APIの実HTTP27項目（Deno/Edge Runtime各）・既存API9項目・lint/build/DB lint/全5Function型検査成功。PC/スマホ実描画・全画面手動回帰とゲートウェイ経由の呼出しは保留。本番未適用。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用) / [ユーザー登録](screens/admin-users.md) / [検証記録](verification.md)。
 
 2026-12-29 v23承認後: Bot登録APIをuserIdのみ入力・既存方式でパスワード生成・成功Responseに返却へ変更。全6画面/所属モーダル/旧URL/未定義URLを再照合、ルートと本番UIは変更なし。全251テスト、実Edge Runtime/Authの69項目、lint/build、隔離環境で全5Function型検査成功。実ブラウザー/ゲートウェイ確認は保留。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用) / [検証](verification.md)。
+
+2026-12-29 v24承認後: Bot登録APIをuserId/userNameへ変更し、一般ユーザー専用reset-bot-user-passwordを追加。Discord IDは保存せず、userNameをログインID/照合に使用。キー共通・各独立10回/60秒・同一対象競合409。全6画面と所属モーダル、旧/admin/rulesと未定義URLをソースから再照合し、本番UI/ルートは変更なし。全290テスト、隔離新規DB388項目、実Deno/Auth/DBのHTTP306項目、lint/build・DB lint・6Function型検査・接続設定22項目成功。実ブラウザー全画面回帰・PC/スマホ描画、Edge Runtime/ゲートウェイ経由は保留、本番未適用。[API](api.md) / [運用](operations.md#discord-bot登録apiの運用) / [検証](verification.md)。

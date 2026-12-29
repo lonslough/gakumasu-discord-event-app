@@ -385,3 +385,29 @@ v22承認後（2026-12-29）: 新Function/専用DB制限と予約排他/CI/運�
 v23確認: モックビルド・メモリー契約207項目成功。ブラウザーツールは今回もNode18.18/必要22.22以上の不一致で起動不可。PC/スマホ描画未確認。本体反映は承認待ち。
 
 v23承認後: 本体を既存generatePasswordの自動生成と成功Responseのpassword返却へ変更済み。全251テスト・実HTTP69項目・lint/build・隔離環境でDeno全5Function型検査成功。指定パスワードは入力不可。実描画未確認の制約は継続。本番デプロイは未実施。
+
+## レビュー v24：登録APIのuserName対応・パスワード再生成（承認待ち）
+2026-12-29。作業ID20261229-password-regeneration-api-e93c。22件中18件回答済み・1件根拠確定・3件対象外・未回答0。最新指示でDiscord IDは保存しない仕様としています。v23の承認はv24に流用しません。本体・docs正本・実装用テストは変更していません。
+
+### 仕様・前版との差分
+- 両APIのリクエスト/成功レスポンスへuserNameを追加。ログインIDは正規化したuserName。userIdはDiscord IDの数値文字列を返すだけで保存しない。旧userIdだけ形式は400。
+- 新reset-bot-user-passwordを模擬。登録と同じキー、一般ユーザー限定、userName照合。200 reset/userId/userName/password。未登録404、管理者403、処理中競合409。
+- 登録・再生成は独立した直近60秒10回。キーは共通。再生成成功ごとに新しいランダム12文字、追加ログアウトなし、既存アカウントのログインID・回答・権限は維持。
+- 本番画面は変更しない。既存モックのユーザー登録パネル内でAPI選択・認証/失敗・入力・同時2件・回数制限を確認する。
+
+### 対象ファイルと状態
+mock/source/src/components/MockBotRegistration.tsx、lib/mockBotRegistration.ts、styles.cssのパネル専用CSS、配布app.js/app.css、mock/index.htmlの版表示、README/DESIGNを更新。mockUsersへ登録するのはuserNameのみ。Discord IDの保存用カラム/マップは作らず、再生成もユーザー/回答データを変えません。レスポンス表示はメモリー内だけです。
+
+処理中はfieldsetを無効化し表示を出す。失敗後は入力を保持。API切替時はサンプルと結果を初期化。開閉・画面再訪でユーザー/回数を保持、ページ再読込で初期化。別モックや実サービス接続は追加しません。
+
+### 確認結果と制約
+今回確認: npm run build:mock成功。メモリー契約287項目（正規化/境界/Discord ID非保存/旧形式拒否/成功/失敗/管理者拒否/同時2件/各独立10回/60秒境界/失敗後予約解放）成功。配布app.jsの自動DOM検査20項目（adminログイン→既存ユーザー画面→v24パネル、登録、処理中、再生成同時2件、403/400/401、入力保持）成功。DOMで通信/ブラウザー保存呼出し0、実行エラー0。これらは実ブラウザー手動確認ではありません。
+
+未確認: PC/スマホの実描画・手動操作・スクリーンショット。今回ブラウザーホストはThe browser access host is unavailable、Chrome選択はComputer Use was not approved to use chromeで拒否されました。回避操作は行っていません。過去版の描画結果は流用していません。
+
+本体実装後の予定: 両APIの実HTTPとAuth、userNameでのログイン/旧password失効、実セッション挙動、DB複数インスタンスの独立回数制限・並列排他・期限・解放、HTTP境界/no-store/ログ非露出。モックはAuthパスワードを設定・保持せず、実Authの保証はしません。DB/API設計・AC対応・互換性は当該作業の一時spec.md/design.mdで管理します。
+
+### レビュー操作
+mock/index.html→adminでログイン→ユーザー登録→v24パネル。登録/再生成を切替え、userId/userNameの入力と成功JSON、同じuserNameの重複、admin・未登録、キー/失敗状態、同時2件、各APIの回数制限を確認してください。本体の実装はこのv24の明示承認後に開始します。
+
+v24承認後: 会話ユーザーの「承認」を受け、本体の登録契約と再生成APIを実装。モックのソース/配布物は承認時のままです。全290テスト・隔離DB388項目・実Deno/Auth/DBのHTTP306項目・lint/build・全6Function型検査が成功。実ブラウザーとEdge/ゲートウェイは検証保留。[本体API](../docs/api.md) / [検証](../docs/verification.md)。

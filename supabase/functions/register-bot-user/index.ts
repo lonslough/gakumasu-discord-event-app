@@ -14,28 +14,28 @@ function createStore(): RegistrationStore {
       if (error || !data || typeof data.allowed !== 'boolean' || !Number.isFinite(data.retry_after)) throw new Error('limit_unavailable')
       return { allowed: data.allowed, retryAfter: data.retry_after }
     },
-    async profileExists(userId) {
-      const { data, error } = await client.from('profiles').select('id').eq('user_id', userId).maybeSingle()
+    async profileExists(userName) {
+      const { data, error } = await client.from('profiles').select('id').eq('user_id', userName).maybeSingle()
       if (error) throw new Error('lookup_failed')
       return data !== null
     },
-    async reserveUserId(userId) {
-      const { data, error } = await client.rpc('reserve_bot_registration', { p_user_id: userId, p_owner: reservationOwner })
+    async reserveUserId(userName) {
+      const { data, error } = await client.rpc('reserve_bot_registration', { p_user_id: userName, p_owner: reservationOwner })
       if (error || typeof data !== 'boolean') throw new Error('reservation_unavailable')
       return data
     },
-    async releaseUserId(userId) {
-      const { error } = await client.rpc('release_bot_registration', { p_user_id: userId, p_owner: reservationOwner })
+    async releaseUserId(userName) {
+      const { error } = await client.rpc('release_bot_registration', { p_user_id: userName, p_owner: reservationOwner })
       if (error) throw new Error('reservation_release_failed')
     },
-    async createAuth(userId, password) {
-      const { data, error } = await client.auth.admin.createUser({ email: internalEmailForUserId(userId), password, email_confirm: true })
+    async createAuth(userName, password) {
+      const { data, error } = await client.auth.admin.createUser({ email: internalEmailForUserId(userName), password, email_confirm: true })
       if (error?.code === 'email_exists' || error?.code === 'user_already_exists') return { conflict: true }
       if (error || !data.user) throw new Error('auth_create_failed')
       return { id: data.user.id }
     },
-    async createProfile(id, userId) {
-      const { error } = await client.from('profiles').insert({ id, user_id: userId, role: 'user' })
+    async createProfile(id, userName) {
+      const { error } = await client.from('profiles').insert({ id, user_id: userName, role: 'user' })
       if (error) throw new Error('profile_create_failed')
     },
     async deleteAuth(id) {
