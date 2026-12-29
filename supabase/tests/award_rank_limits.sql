@@ -49,7 +49,7 @@ select is(public.list_my_submission_history()->0->>'award_rank_limit','100','his
 reset role;
 update public.submission_reviews set verification_status='pending' where submission_id='a3200000-0000-0000-0002-000000000100';
 set local role authenticated;
-select is(public.get_my_award_line('a3200000-0000-0000-0001-000000000001'),'{"status":"guaranteed","score":null}'::jsonb,'fewer than N verified participants means guaranteed');
+select is(public.get_my_award_line('a3200000-0000-0000-0001-000000000001'),'{"status":"score","score":90100}'::jsonb,'fewer than N verified participants returns last verified score');
 reset role;
 update public.event_editions set award_rank_limit=null where id='a3200000-0000-0000-0001-000000000001';
 set local role authenticated;
@@ -101,5 +101,28 @@ select throws_ok($t$select public.get_my_award_line('a3200000-0000-0000-0001-000
 reset role;
 select ok(not has_function_privilege('anon','public.get_my_award_line(uuid)','execute'),'anonymous RPC execution denied');
 select ok(has_function_privilege('authenticated','public.get_my_award_line(uuid)','execute'),'authenticated RPC execution allowed');
+-- The caller's own award position never replaces the cutoff score.
+reset role;
+update public.event_editions set character_selection_mode='pair',character_options=pg_temp.award_options(array['sena','tsubame']),award_rank_limit=3,submission_start_at=null,submission_end_at=null
+ where id='a3200000-0000-0000-0001-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a3200000-0000-0000-0000-000000000099',true);
+select is(public.get_my_award_line('a3200000-0000-0000-0001-000000000001')->>'score','99500','caller below award positions still sees Nth score');
+select set_config('request.jwt.claim.sub','a3200000-0000-0000-0000-000000000003',true);
+select is(public.get_my_award_line('a3200000-0000-0000-0001-000000000001')->>'score','99500','caller within award positions sees same cutoff');
+reset role;
+update public.event_editions set award_rank_limit=100 where id='a3200000-0000-0000-0001-000000000001';
+update public.submission_reviews set verification_status='pending'
+ where submission_id in (select id from public.submissions where event_id='a3200000-0000-0000-0001-000000000001');
+update public.submission_reviews set verification_status='verified',confirmed_score=0
+ where submission_id='a3200000-0000-0000-0002-000000000099';
+set local role authenticated;
+select is(public.get_my_award_line('a3200000-0000-0000-0001-000000000001'),' {"status":"score","score":0}'::jsonb,'one verified zero score with N=100 stays zero');
+reset role;
+update public.submission_reviews set verification_status='pending'
+ where submission_id='a3200000-0000-0000-0002-000000000099';
+set local role authenticated;
+select is(public.get_my_award_line('a3200000-0000-0000-0001-000000000001'),'{"status":"empty","score":null}'::jsonb,'no verified scores returns empty even if pending scores exist');
+reset role;
 select * from finish();
 rollback;
